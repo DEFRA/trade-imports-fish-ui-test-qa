@@ -136,10 +136,11 @@ Feature: Consignment details page - arrival details
     And I save and continue
     Then I am on the next step page
 
-  # Tomorrow is always far enough ahead, so the first, a mid-day and the last minute of the day all pass
+  # The day after tomorrow is always over 2 hours away, even at 23:59 today, so the first, a mid-day
+  # and the last minute of the day all pass. Tomorrow at 00:00 would be under 2 hours away late in the evening
   Scenario Outline: Arrival times across the 24-hour clock are accepted
     When I select the port of entry "Dover"
-    And I enter the arrival date of "tomorrow"
+    And I enter the arrival date of "the day after tomorrow"
     And I enter the arrival time hour "<hour>" minute "<minute>"
     And I save and continue
     Then I am on the next step page
@@ -161,7 +162,7 @@ Feature: Consignment details page - arrival details
     Then I am on the next step page
     When I reopen the consignment details page
     Then the port of entry is "Felixstowe"
-    And the arrival date is "tomorrow"
+    And the arrival date is the date I entered
     And the arrival time is hour "14" minute "30"
 
   Scenario: Arrival details can be changed and saved again before submission
@@ -176,5 +177,5 @@ Feature: Consignment details page - arrival details
     Then I am on the next step page
     When I reopen the consignment details page
     Then the port of entry is "Tilbury"
-    And the arrival date is "tomorrow"
+    And the arrival date is the date I entered
     And the arrival time is hour "18" minute "45"

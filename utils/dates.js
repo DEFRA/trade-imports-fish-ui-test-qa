@@ -1,4 +1,9 @@
-const DAY_OFFSETS = { yesterday: -1, today: 0, tomorrow: 1 }
+const DAY_OFFSETS = {
+  yesterday: -1,
+  today: 0,
+  tomorrow: 1,
+  'the day after tomorrow': 2
+}
 
 // The service works to UK time, so dates and times are the UK ones, whatever timezone the tests run in
 function ukParts(instant) {

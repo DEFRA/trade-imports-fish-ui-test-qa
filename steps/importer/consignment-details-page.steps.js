@@ -21,10 +21,14 @@ When(
   }
 )
 
-// when is yesterday, today or tomorrow
-When('I enter the arrival date of {string}', async ({ page }, when) => {
-  await new ConsignmentDetailsPage(page).enterDate(arrivalDate(when))
-})
+// when is yesterday, today, tomorrow or the day after tomorrow
+When(
+  'I enter the arrival date of {string}',
+  async ({ page, entered }, when) => {
+    entered.date = arrivalDate(when)
+    await new ConsignmentDetailsPage(page).enterDate(entered.date)
+  }
+)
 
 async function enterArrivalFromNow(page, minutes) {
   const { hour, minute, ...date } = arrivalDateTimeFromNow(minutes)
@@ -88,9 +92,9 @@ Then('the port of entry options are {string}', async ({ page }, ports) => {
   )
 })
 
-Then('the arrival date is {string}', async ({ page }, when) => {
+Then('the arrival date is the date I entered', async ({ page, entered }) => {
   const consignmentDetailsPage = new ConsignmentDetailsPage(page)
-  const { day, month, year } = arrivalDate(when)
+  const { day, month, year } = entered.date
   await expect(consignmentDetailsPage.field('Day')).toHaveValue(day)
   await expect(consignmentDetailsPage.field('Month')).toHaveValue(month)
   await expect(consignmentDetailsPage.field('Year')).toHaveValue(year)
