@@ -62,9 +62,15 @@ Feature: Consignment details page - arrival details
     Examples:
       | day | month | year | error                                                      |
       | 31  | 2     | 2027 | The expected date of arrival must be a real date           |
+      | 0   | 1     | 2027 | The expected date of arrival must be a real date           |
+      | 32  | 1     | 2027 | The expected date of arrival must be a real date           |
       | 1   | 13    | 2027 | The expected date of arrival must be a real date           |
+      | 1   | 0     | 2027 | The expected date of arrival must be a real date           |
       | ab  | 1     | 2027 | The expected date of arrival must be a real date           |
       | 1   | 1     | 27   | Year must include 4 numbers                                |
+      |     | 1     | 2027 | The expected date of arrival must include a day            |
+      | 1   |       | 2027 | The expected date of arrival must include a month          |
+      | 1   | 1     |      | The expected date of arrival must include a year           |
       | 5   |       |      | The expected date of arrival must include a month and year |
 
   Scenario: An arrival date in the past is rejected
@@ -101,9 +107,10 @@ Feature: Consignment details page - arrival details
     Examples:
       | hour | minute | error                                                             |
       | 24   | 00     | Enter a time using an hour from 0 to 23 and a minute from 0 to 59 |
-      | 25   | 00     | Enter a time using an hour from 0 to 23 and a minute from 0 to 59 |
+      | -1   | 30     | Enter a time using an hour from 0 to 23 and a minute from 0 to 59 |
       | 09   | 60     | Enter a time using an hour from 0 to 23 and a minute from 0 to 59 |
-      | ab   | 30     | Enter a time using an hour from 0 to 23 and a minute from 0 to 59 |
+      | 09   | ab     | Enter a time using an hour from 0 to 23 and a minute from 0 to 59 |
+      |      | 30     | The expected time of arrival must include an hour                 |
       | 09   |        | The expected time of arrival must include a minute                |
 
   # Today at 00:00 is always in the past, whatever time the test runs, so it never depends on the clock
@@ -148,7 +155,6 @@ Feature: Consignment details page - arrival details
     Examples:
       | hour | minute |
       | 00   | 00     |
-      | 09   | 30     |
       | 23   | 59     |
 
   # --- Saving and amending ---
