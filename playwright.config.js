@@ -8,6 +8,7 @@ import {
   applyDomainBaseUrls,
   resolveDomainBaseUrls
 } from './utils/playwright/domain-base-urls.js'
+import { reporters } from './utils/playwright/reporters.js'
 
 throwIfProdEnvironment()
 applyDomainBaseUrls(resolveDomainBaseUrls(getEnvironment()))
@@ -42,12 +43,7 @@ export default defineConfig({
   retries: 1,
   timeout: TEST_TIMEOUT_MS,
   expect: { timeout: EXPECT_TIMEOUT_MS },
-  reporter: [
-    ['list'],
-    ['html', { open: 'never' }],
-    ['allure-playwright'],
-    ['./utils/playwright/failed-suite-reporter.js']
-  ],
+  reporter: reporters,
   use: {
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',

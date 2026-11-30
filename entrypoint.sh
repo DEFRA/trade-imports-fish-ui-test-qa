@@ -23,6 +23,7 @@ EOF
 #   default (or unset)  - every domain
 #   <domain>            - one domain's tests/<domain>/ folder, e.g. importer
 #   <domain>:e2e        - same as <domain>
+#   api                 - backend API tests only
 # Domains: importer, inspector
 echo "run_id: $RUN_ID"
 
@@ -48,8 +49,10 @@ rm -rf test-results playwright-report "$RESULTS_DIR" "$REPORT_DIR" FAILED
 # The FAILED reporter records test failures. A non-zero exit from anything else
 # (crash, config error, no tests found) is recorded here too, so a run that
 # dies before finishing can never report a pass.
-if [ -z "$TEST_PATH" ]; then
-  echo "unknown PROFILE '$PROFILE' (expected default, importer, inspector, importer:e2e or inspector:e2e)" >> FAILED
+if [ "$PROFILE" = "api" ]; then
+  npx playwright test --config playwright.api.config.js || echo "playwright API tests exited $?" >> FAILED
+elif [ -z "$TEST_PATH" ]; then
+  echo "unknown PROFILE '$PROFILE' (expected default, importer, inspector, importer:e2e, inspector:e2e or api)" >> FAILED
 else
   # Generate the Playwright specs from the .feature files first
   if npx bddgen; then

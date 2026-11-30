@@ -15,6 +15,7 @@
     "test": "npm run clean && bddgen && playwright test",
     "test:importer": "npm run clean && bddgen && playwright test .features-gen/importer/",
     "test:inspector": "npm run clean && bddgen && playwright test .features-gen/inspector/",
+    "test:api": "playwright test --config playwright.api.config.js --reporter=list",
     "test:headed": "npm run clean && bddgen && playwright test --headed",
     "format": "prettier --write '**/*.{js,md,json,config.js}'",
     "format:check": "prettier --check '**/*.{js,md,json,config.js}'",
