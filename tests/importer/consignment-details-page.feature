@@ -81,6 +81,21 @@ Feature: Consignment details page - arrival details
     Then I am on the consignment details page
     And the error summary says "The expected date and time of arrival must be at least 2 hours in the future"
 
+  Scenario: An arrival just inside the one-year limit is accepted
+    When I select the port of entry "Dover"
+    And I enter the arrival date of "the day before the one-year arrival limit"
+    And I enter the arrival time hour "12" minute "00"
+    And I save and continue
+    Then I am on the next step page
+
+  Scenario: An arrival beyond the one-year limit is rejected
+    When I select the port of entry "Dover"
+    And I enter the arrival date of "the day after the one-year arrival limit"
+    And I enter the arrival time hour "12" minute "00"
+    And I save and continue
+    Then I am on the consignment details page
+    And the error summary says "The expected date and time of arrival must be no more than 1 year in the future"
+
   # --- Arrival time ---
 
   # The hint tells the user to use the 24-hour clock

@@ -10,6 +10,11 @@ const UK_CLOCK_CHANGE_MONTHS = {
   'the next UK autumn clock change': 10
 }
 
+const ONE_YEAR_LIMIT_OFFSETS = {
+  'the day before the one-year arrival limit': -1,
+  'the day after the one-year arrival limit': 1
+}
+
 // The service works to UK time, so dates and times are the UK ones, whatever timezone the tests run in
 function ukParts(instant) {
   const parts = new Intl.DateTimeFormat('en-GB', {
@@ -44,23 +49,33 @@ export function arrivalDateTimeFromNow(minutes) {
 export function arrivalDate(when) {
   const offset = DAY_OFFSETS[when]
   const clockChangeMonth = UK_CLOCK_CHANGE_MONTHS[when]
-  if (offset === undefined && clockChangeMonth === undefined) {
-    throw new Error(`Unknown arrival date "${when}"`)
-  }
-
+  const yearLimitOffset = ONE_YEAR_LIMIT_OFFSETS[when]
   const today = ukParts(new Date())
 
   // UTC arithmetic keeps clock changes from moving the date
-  const date =
-    clockChangeMonth === undefined
-      ? new Date(Date.UTC(today.year, today.month - 1, today.day + offset))
-      : nextUkClockChange(today, clockChangeMonth)
+  let date
+  if (offset !== undefined) {
+    date = new Date(Date.UTC(today.year, today.month - 1, today.day + offset))
+  } else if (clockChangeMonth !== undefined) {
+    date = nextUkClockChange(today, clockChangeMonth)
+  } else if (yearLimitOffset !== undefined) {
+    date = oneYearFrom(today, yearLimitOffset)
+  } else {
+    throw new Error(`Unknown arrival date "${when}"`)
+  }
 
   return {
     day: String(date.getUTCDate()),
     month: String(date.getUTCMonth() + 1),
     year: String(date.getUTCFullYear())
   }
+}
+
+function oneYearFrom({ year, month, day }, offset) {
+  const lastDay = new Date(Date.UTC(year + 1, month, 0)).getUTCDate()
+  return new Date(
+    Date.UTC(year + 1, month - 1, Math.min(day, lastDay) + offset)
+  )
 }
 
 function nextUkClockChange(today, month) {
