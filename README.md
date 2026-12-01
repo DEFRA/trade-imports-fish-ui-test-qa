@@ -82,7 +82,7 @@ Under each service folder there is one file per page, named after the page (`hom
 
 | Command                                  | What it does                                          |
 | ---------------------------------------- | ----------------------------------------------------- |
-| `npm test`                               | Runs every test (importer and inspector)              |
+| `npm test`                               | Runs both UI suites (importer and inspector)          |
 | `npm run test:importer`                  | Runs only the importer tests                          |
 | `npm run test:inspector`                 | Runs only the inspector tests                         |
 | `npm run test:headed`                    | Runs with a visible browser, so you can watch         |
@@ -146,6 +146,13 @@ If a test fails with `ERR_CONNECTION_REFUSED` on `localhost:3000`, `ENVIRONMENT`
    ```
 
 3. In a `.feature` file, `Ctrl+click` a step (or press `F12`) to open its definition in `steps/`.
+
+## Notification API tests
+
+The API suite checks `POST /notifications`: a valid vessel draft returns `201`, an identical request with the same idempotency key returns `200` and the same draft, and changing the transport mode while reusing the key returns `409`. It uses Playwright's `request` fixture without a browser. The `Idempotency-Key` is a generated UUID, not a Developer API Key. Each test leaves one synthetic draft in the target environment.
+
+- **Local:** Start the arrival-details backend on port `8085`, set `ENVIRONMENT=local`, and run `npm run test:api`.
+- **CDP:** Select the `test` environment and `PROFILE=api` in `trade-imports-fish-ui-test-qa` once the updated suite image is available. The runner must reach the backend's internal URL directly; do not use the ephemeral protected endpoint or a Developer API Key.
 
 ## Adding a test
 
@@ -211,9 +218,10 @@ The CDP Portal sets `PROFILE` to choose a suite:
 
 | `PROFILE`                      | Runs                                         |
 | ------------------------------ | -------------------------------------------- |
-| not set, or `default`          | All tests (importer and inspector)           |
+| not set, or `default`          | Both UI suites (importer and inspector)      |
 | `importer` or `importer:e2e`   | Only `tests/importer/`                       |
 | `inspector` or `inspector:e2e` | Only `tests/inspector/`                      |
+| `api`                          | Only `api-tests/`                            |
 | anything else                  | Fails, writes `FAILED`, still gives a report |
 
 **If `PROFILE` is not set, both teams' tests run,** so a failure in one team's tests fails the other team's run. Set a profile to run only your own.
