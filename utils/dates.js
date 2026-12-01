@@ -5,6 +5,11 @@ const DAY_OFFSETS = {
   'the day after tomorrow': 2
 }
 
+const UK_CLOCK_CHANGE_MONTHS = {
+  'the next UK spring clock change': 3,
+  'the next UK autumn clock change': 10
+}
+
 // The service works to UK time, so dates and times are the UK ones, whatever timezone the tests run in
 function ukParts(instant) {
   const parts = new Intl.DateTimeFormat('en-GB', {
@@ -38,20 +43,39 @@ export function arrivalDateTimeFromNow(minutes) {
 
 export function arrivalDate(when) {
   const offset = DAY_OFFSETS[when]
-  if (offset === undefined) {
+  const clockChangeMonth = UK_CLOCK_CHANGE_MONTHS[when]
+  if (offset === undefined && clockChangeMonth === undefined) {
     throw new Error(`Unknown arrival date "${when}"`)
   }
 
   const today = ukParts(new Date())
 
   // UTC arithmetic keeps clock changes from moving the date
-  const date = new Date(
-    Date.UTC(today.year, today.month - 1, today.day + offset)
-  )
+  const date =
+    clockChangeMonth === undefined
+      ? new Date(Date.UTC(today.year, today.month - 1, today.day + offset))
+      : nextUkClockChange(today, clockChangeMonth)
 
   return {
     day: String(date.getUTCDate()),
     month: String(date.getUTCMonth() + 1),
     year: String(date.getUTCFullYear())
   }
+}
+
+function nextUkClockChange(today, month) {
+  // Keep the 01:30 arrival safely beyond the two-hour notice window.
+  const earliest = new Date(
+    Date.UTC(today.year, today.month - 1, today.day + 2)
+  )
+  const thisYear = lastSundayOfMonth(today.year, month)
+  return thisYear < earliest
+    ? lastSundayOfMonth(today.year + 1, month)
+    : thisYear
+}
+
+function lastSundayOfMonth(year, month) {
+  const date = new Date(Date.UTC(year, month, 0))
+  date.setUTCDate(date.getUTCDate() - date.getUTCDay())
+  return date
 }

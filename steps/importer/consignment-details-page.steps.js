@@ -21,7 +21,6 @@ When(
   }
 )
 
-// when is yesterday, today, tomorrow or the day after tomorrow
 When(
   'I enter the arrival date of {string}',
   async ({ page, entered }, when) => {
