@@ -1,5 +1,5 @@
 @importer
-Feature: Consignment details page - arrival details
+Feature: Consignment details page - arrival and additional details
 
   # Every scenario starts on the Consignment details page, reached by signing in, starting a new import
   # and saving a transport method. The error text is provisional until content review,
@@ -25,6 +25,7 @@ Feature: Consignment details page - arrival details
     And the error summary says "Enter the expected date of arrival"
     And the error summary says "Enter the expected time of arrival"
     And the field errors say "Select a port of entry from the list", "Enter the expected date of arrival" and "Enter the expected time of arrival"
+    And the "country-of-export" error links to the field and says "Select a country of export from the list"
 
   # --- Port of entry ---
 
@@ -35,6 +36,7 @@ Feature: Consignment details page - arrival details
   Scenario: Saving without a port of entry shows an error
     When I enter the arrival date of "tomorrow"
     And I enter the arrival time hour "09" minute "30"
+    And I select "France" as the country of export
     And I save and continue
     Then I am on the consignment details page
     And the error summary says "Select a port of entry from the list"
@@ -45,6 +47,7 @@ Feature: Consignment details page - arrival details
   Scenario: Saving without an arrival date shows an error
     When I select the port of entry "Dover"
     And I enter the arrival time hour "09" minute "30"
+    And I select "France" as the country of export
     And I save and continue
     Then I am on the consignment details page
     And the error summary says "Enter the expected date of arrival"
@@ -55,6 +58,7 @@ Feature: Consignment details page - arrival details
     When I select the port of entry "Dover"
     And I enter the arrival date day "<day>" month "<month>" year "<year>"
     And I enter the arrival time hour "09" minute "30"
+    And I select "France" as the country of export
     And I save and continue
     Then I am on the consignment details page
     And the error summary says "<error>"
@@ -77,6 +81,7 @@ Feature: Consignment details page - arrival details
     When I select the port of entry "Dover"
     And I enter the arrival date of "yesterday"
     And I enter the arrival time hour "09" minute "30"
+    And I select "France" as the country of export
     And I save and continue
     Then I am on the consignment details page
     And the error summary says "The expected date and time of arrival must be at least 2 hours in the future"
@@ -85,13 +90,15 @@ Feature: Consignment details page - arrival details
     When I select the port of entry "Dover"
     And I enter the arrival date of "the day before the one-year arrival limit"
     And I enter the arrival time hour "12" minute "00"
+    And I select "France" as the country of export
     And I save and continue
-    Then I am on the next step page
+    Then I am redirected to commodity details
 
   Scenario: An arrival beyond the one-year limit is rejected
     When I select the port of entry "Dover"
     And I enter the arrival date of "the day after the one-year arrival limit"
     And I enter the arrival time hour "12" minute "00"
+    And I select "France" as the country of export
     And I save and continue
     Then I am on the consignment details page
     And the error summary says "The expected date and time of arrival must be no more than 1 year in the future"
@@ -105,6 +112,7 @@ Feature: Consignment details page - arrival details
   Scenario: Saving without an arrival time shows an error
     When I select the port of entry "Dover"
     And I enter the arrival date of "tomorrow"
+    And I select "France" as the country of export
     And I save and continue
     Then I am on the consignment details page
     And the error summary says "Enter the expected time of arrival"
@@ -115,6 +123,7 @@ Feature: Consignment details page - arrival details
     When I select the port of entry "Dover"
     And I enter the arrival date of "tomorrow"
     And I enter the arrival time hour "<hour>" minute "<minute>"
+    And I select "France" as the country of export
     And I save and continue
     Then I am on the consignment details page
     And the error summary says "<error>"
@@ -133,6 +142,7 @@ Feature: Consignment details page - arrival details
     When I select the port of entry "Dover"
     And I enter the arrival date of "today"
     And I enter the arrival time hour "00" minute "00"
+    And I select "France" as the country of export
     And I save and continue
     Then I am on the consignment details page
     And the error summary says "The expected date and time of arrival must be at least 2 hours in the future"
@@ -142,6 +152,7 @@ Feature: Consignment details page - arrival details
   Scenario: An arrival just under 2 hours from now is rejected
     When I select the port of entry "Dover"
     And I enter an arrival date and time 119 minutes from now
+    And I select "France" as the country of export
     And I save and continue
     Then I am on the consignment details page
     And the error summary says "The expected date and time of arrival must be at least 2 hours in the future"
@@ -149,14 +160,16 @@ Feature: Consignment details page - arrival details
   Scenario: An arrival more than 2 hours from now is accepted
     When I select the port of entry "Dover"
     And I enter an arrival date and time 180 minutes from now
+    And I select "France" as the country of export
     And I save and continue
-    Then I am on the next step page
+    Then I am redirected to commodity details
 
   Scenario: Today is accepted with a time more than 2 hours ahead
     When I select the port of entry "Dover"
     And I enter today as the arrival date with a time 3 hours from now
+    And I select "France" as the country of export
     And I save and continue
-    Then I am on the next step page
+    Then I am redirected to commodity details
 
   # The day after tomorrow is always over 2 hours away, even at 23:59 today, so the first, a mid-day
   # and the last minute of the day all pass. Tomorrow at 00:00 would be under 2 hours away late in the evening
@@ -164,8 +177,9 @@ Feature: Consignment details page - arrival details
     When I select the port of entry "Dover"
     And I enter the arrival date of "the day after tomorrow"
     And I enter the arrival time hour "<hour>" minute "<minute>"
+    And I select "France" as the country of export
     And I save and continue
-    Then I am on the next step page
+    Then I am redirected to commodity details
 
     Examples:
       | hour | minute |
@@ -178,6 +192,7 @@ Feature: Consignment details page - arrival details
     When I select the port of entry "Portsmouth"
     And I enter the arrival date of "the next UK spring clock change"
     And I enter the arrival time hour "01" minute "30"
+    And I select "France" as the country of export
     And I save and continue
     Then I am on the consignment details page
     And the error summary says "The expected time of arrival does not exist on this date because the UK clocks go forward"
@@ -188,8 +203,9 @@ Feature: Consignment details page - arrival details
     When I select the port of entry "Portsmouth"
     And I enter the arrival date of "the next UK autumn clock change"
     And I enter the arrival time hour "01" minute "30"
+    And I select "France" as the country of export
     And I save and continue
-    Then I am on the next step page
+    Then I am redirected to commodity details
     When I reopen the consignment details page
     Then the arrival date is the date I entered
     And the arrival time is hour "01" minute "30"
@@ -202,8 +218,9 @@ Feature: Consignment details page - arrival details
     When I select the port of entry "Felixstowe"
     And I enter the arrival date of "tomorrow"
     And I enter the arrival time hour "14" minute "30"
+    And I select "France" as the country of export
     And I save and continue
-    Then I am on the next step page
+    Then I am redirected to commodity details
     When I reopen the consignment details page
     Then the port of entry is "Felixstowe"
     And the arrival date is the date I entered
@@ -213,13 +230,88 @@ Feature: Consignment details page - arrival details
     Given I select the port of entry "Dover"
     And I enter the arrival date of "tomorrow"
     And I enter the arrival time hour "09" minute "30"
+    And I select "France" as the country of export
     And I save and continue
     When I reopen the consignment details page
     And I select the port of entry "Tilbury"
     And I enter the arrival time hour "18" minute "45"
     And I save and continue
-    Then I am on the next step page
+    Then I am redirected to commodity details
     When I reopen the consignment details page
     Then the port of entry is "Tilbury"
     And the arrival date is the date I entered
     And the arrival time is hour "18" minute "45"
+
+  # --- Country of export and CHED reference ---
+
+  Scenario: Saving without a country of export blocks progress
+    Given I have entered valid arrival details
+    When I save and continue
+    Then I am on the consignment details page
+    And the "country-of-export" error links to the field and says "Select a country of export from the list"
+
+  Scenario: France is saved without a CHED reference
+    Given I have entered valid arrival details
+    When I select "France" as the country of export
+    Then the CHED reference field is hidden
+    When I save and continue
+    Then I am redirected to commodity details
+    When I reopen the consignment details page
+    Then the selected country of export is "France"
+    And the CHED reference field is hidden
+
+  Scenario: Japan shows CHED guidance and cannot be saved without a reference
+    Given I have entered valid arrival details
+    When I select "Japan" as the country of export
+    Then the CHED reference field contains ""
+    And the CHED reference field has an example and keyboard-accessible TRACES NT guidance
+    When I save and continue
+    Then I am on the consignment details page
+    And the "ched-reference" error links to the field and says "Enter a CHED reference"
+
+  Scenario: Japan and a valid CHED-P are shown again after saving
+    Given I have entered valid arrival details
+    When I select "Japan" as the country of export
+    And I enter the CHED reference "CHEDP.GB.2026.1234567"
+    And I save and continue
+    Then I am redirected to commodity details
+    When I reopen the consignment details page
+    Then the selected country of export is "Japan"
+    And the CHED reference field contains "CHEDP.GB.2026.1234567"
+
+  Scenario Outline: An invalid CHED reference blocks progress
+    Given I have entered valid arrival details
+    When I select "Japan" as the country of export
+    And I enter the CHED reference "<reference>"
+    And I save and continue
+    Then I am on the consignment details page
+    And the "ched-reference" error links to the field and says "Enter a CHED reference in the correct format, like CHEDP.GB.2026.1234567"
+
+    Examples:
+      | reference            |
+      | CHEDP.GB2026.1234567  |
+      | CHEDP.GB.2026.123456  |
+      | CHEDD.GB.2026.1234567 |
+      | CHEDP.FR.2026.1234567 |
+
+  # Characterises the current CHED reset behaviour pending a product decision.
+  Scenario: Returning to Japan after saving France requires a new CHED reference
+    Given I have entered valid arrival details
+    When I select "Japan" as the country of export
+    And I enter the CHED reference "CHEDP.GB.2026.1234567"
+    And I save and continue
+    Then I am redirected to commodity details
+    When I reopen the consignment details page
+    Then the CHED reference field contains "CHEDP.GB.2026.1234567"
+    When I select "France" as the country of export
+    Then the CHED reference field is hidden
+    When I save and continue
+    Then I am redirected to commodity details
+    When I reopen the consignment details page
+    Then the selected country of export is "France"
+    And the CHED reference field is hidden
+    When I select "Japan" as the country of export
+    Then the CHED reference field contains ""
+    When I save and continue
+    Then I am on the consignment details page
+    And the "ched-reference" error links to the field and says "Enter a CHED reference"

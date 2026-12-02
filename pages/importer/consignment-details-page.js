@@ -26,6 +26,37 @@ export class ConsignmentDetailsPage extends BasePage {
       .locator('option:not([value=""])')
   }
 
+  countryOfExport() {
+    return this.page.getByRole('combobox', {
+      name: 'Country of export',
+      exact: true
+    })
+  }
+
+  async selectCountry(country) {
+    await this.countryOfExport().selectOption({ label: country })
+  }
+
+  selectedCountry() {
+    return this.countryOfExport().locator('option:checked')
+  }
+
+  chedReference() {
+    return this.field('CHED reference')
+  }
+
+  chedGuidance() {
+    return this.page
+      .locator('summary')
+      .filter({ hasText: 'How to get a CHED reference' })
+  }
+
+  tracesGuidanceLink() {
+    return this.page.getByRole('link', {
+      name: 'guidance on CHEDs in TRACES NT (opens in a new tab)'
+    })
+  }
+
   async enterDate({ day, month, year }) {
     await this.field('Day').fill(day)
     await this.field('Month').fill(month)
