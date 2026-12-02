@@ -1,0 +1,121 @@
+import { randomUUID } from 'node:crypto'
+import { expect, test } from '@playwright/test'
+import { createNotification, organisationId } from './notifications.js'
+
+async function createDraft(request, mode) {
+  const key = randomUUID()
+  const notification = { transport: { mode } }
+  const created = await createNotification(request, key, notification)
+
+  expect(created.status()).toBe(201)
+  const draft = await created.json()
+  expect(draft.id).toBe(key)
+  return draft
+}
+
+async function getDraft(request, id) {
+  const response = await request.get(`/notifications/${id}`, {
+    maxRedirects: 0
+  })
+
+  expect(response.status()).toBe(200)
+  return response.json()
+}
+
+test('retrieving an existing notification returns the saved draft', async ({
+  request
+}) => {
+  const { id, reference } = await createDraft(request, 'VESSEL')
+
+  expect(await getDraft(request, id)).toMatchObject({
+    id,
+    reference,
+    organisationId,
+    status: 'DRAFT',
+    notification: { transport: { mode: 'VESSEL' } }
+  })
+})
+
+test('retrieving a draft returns its saved arrival details and UTC timestamp', async ({
+  request
+}) => {
+  const now = new Date()
+  const year = now.getUTCFullYear()
+  // Two summer dates avoid rolling beyond the one-year limit near 1 July.
+  const summerDate = [
+    Date.UTC(year, 6, 1),
+    Date.UTC(year, 7, 1),
+    Date.UTC(year + 1, 6, 1)
+  ].find((date) => date - now.getTime() >= 2 * 24 * 60 * 60 * 1000)
+  const expectedArrivalDate = new Date(summerDate).toISOString().slice(0, 10)
+  const arrival = {
+    portOfEntry: 'DOVER',
+    expectedArrivalDate,
+    expectedArrivalTime: '12:30'
+  }
+  const { id } = await createDraft(request, 'VESSEL')
+  const updated = await request.patch(`/notifications/${id}`, {
+    data: { organisationId, notification: { arrival } },
+    maxRedirects: 0
+  })
+
+  expect(updated.status()).toBe(200)
+  expect(await getDraft(request, id)).toMatchObject({
+    id,
+    notification: {
+      transport: { mode: 'VESSEL' },
+      arrival: {
+        ...arrival,
+        expectedArrivalAt: `${expectedArrivalDate}T11:30:00Z`
+      }
+    }
+  })
+})
+
+test('retrieving two drafts by ID returns the correct draft for each', async ({
+  request
+}) => {
+  const vessel = await createDraft(request, 'VESSEL')
+  const road = await createDraft(request, 'ROAD_VEHICLE')
+
+  expect(vessel.reference).toEqual(expect.any(String))
+  expect(road.reference).toEqual(expect.any(String))
+  expect(vessel.reference).not.toBe(road.reference)
+  for (const [draft, mode] of [
+    [vessel, 'VESSEL'],
+    [road, 'ROAD_VEHICLE']
+  ]) {
+    expect(await getDraft(request, draft.id)).toMatchObject({
+      id: draft.id,
+      reference: draft.reference,
+      notification: { transport: { mode } }
+    })
+  }
+})
+
+test('retrieving an unknown notification returns 404', async ({ request }) => {
+  const response = await request.get(`/notifications/${randomUUID()}`, {
+    maxRedirects: 0
+  })
+
+  expect(response.status()).toBe(404)
+  expect(await response.json()).toMatchObject({
+    status: 404,
+    type: 'https://api.cdp.defra.cloud/problems/not-found'
+  })
+})
+
+test('retrieving a notification with a malformed UUID returns 400', async ({
+  request
+}) => {
+  const id = '00000000-0000-0000-0000-00000000000g'
+  const response = await request.get(`/notifications/${id}`, {
+    maxRedirects: 0
+  })
+
+  expect(response.status()).toBe(400)
+  expect(await response.json()).toMatchObject({
+    status: 400,
+    type: 'https://api.cdp.defra.cloud/problems/validation-error'
+  })
+})
