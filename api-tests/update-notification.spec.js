@@ -1,11 +1,26 @@
 import { randomUUID } from 'node:crypto'
 import { expect, test } from '@playwright/test'
+import { arrivalDate } from '../utils/dates.js'
 import { createNotification, organisationId } from './notifications.js'
 
 const transport = { mode: 'VESSEL' }
 const ched = { reference: 'CHEDP.GB.2026.1234567' }
 const euExport = { countryOfExport: 'FR' }
-const restOfWorldExport = { countryOfExport: 'GB', ched }
+const restOfWorldExport = { countryOfExport: 'JP', ched }
+const validationErrorType =
+  'https://api.cdp.defra.cloud/problems/validation-error'
+
+function arrivalOn(
+  { year, month, day },
+  expectedArrivalTime,
+  portOfEntry = 'DOVER'
+) {
+  return {
+    portOfEntry,
+    expectedArrivalDate: `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`,
+    expectedArrivalTime
+  }
+}
 
 async function createDraft(request) {
   const response = await createNotification(request, randomUUID(), {
@@ -60,6 +75,148 @@ test('updating a draft with a different organisation returns 409 and leaves it u
   expect(await getSavedNotification(request, id)).toEqual(original)
 })
 
+test('saving a repeated autumn arrival time uses the first 01:30 occurrence', async ({
+  request
+}) => {
+  const date = arrivalDate('the next UK autumn clock change')
+  // eslint-disable-next-line playwright/no-skipped-test
+  test.skip(!date, 'No UK autumn clock change safely within the arrival window')
+
+  const arrival = arrivalOn(date, '01:30')
+  const id = await createDraft(request)
+  const response = await patchNotification(request, id, { arrival })
+
+  expect(response.status()).toBe(200)
+  expect(await getSavedNotification(request, id)).toMatchObject({
+    arrival: {
+      ...arrival,
+      expectedArrivalAt: `${arrival.expectedArrivalDate}T00:30:00Z`
+    }
+  })
+})
+
+test('saving a skipped spring arrival time returns 400 and does not save it', async ({
+  request
+}) => {
+  const date = arrivalDate('the next UK spring clock change')
+  // eslint-disable-next-line playwright/no-skipped-test
+  test.skip(!date, 'No UK spring clock change safely within the arrival window')
+
+  const id = await createDraft(request)
+  const response = await patchNotification(request, id, {
+    arrival: arrivalOn(date, '01:30')
+  })
+
+  expect(response.status()).toBe(400)
+  expect(await response.json()).toMatchObject({
+    type: validationErrorType,
+    errors: {
+      'notification.arrival.expectedArrivalTime':
+        'Expected arrival time does not exist on this date because the UK clocks go forward'
+    }
+  })
+  expect(await getSavedNotification(request, id)).not.toHaveProperty('arrival')
+})
+
+test('saving and amending arrival details preserves the draft and transport', async ({
+  request
+}) => {
+  const id = await createDraft(request)
+  const firstArrival = arrivalOn(arrivalDate('the day after tomorrow'), '00:00')
+  const amendedArrival = arrivalOn(arrivalDate('tomorrow'), '23:59', 'TILBURY')
+
+  for (const arrival of [firstArrival, amendedArrival]) {
+    const response = await patchNotification(request, id, { arrival })
+
+    expect(response.status()).toBe(200)
+    expect(await getSavedNotification(request, id)).toMatchObject({
+      transport,
+      arrival
+    })
+  }
+})
+
+for (const { reason, changes, fields } of [
+  {
+    reason: 'an empty arrival section',
+    changes: {
+      portOfEntry: undefined,
+      expectedArrivalDate: undefined,
+      expectedArrivalTime: undefined
+    },
+    fields: ['portOfEntry', 'expectedArrivalDate', 'expectedArrivalTime']
+  },
+  {
+    reason: 'a missing port',
+    changes: { portOfEntry: undefined },
+    fields: ['portOfEntry']
+  },
+  {
+    reason: 'a missing arrival date',
+    changes: { expectedArrivalDate: undefined },
+    fields: ['expectedArrivalDate']
+  },
+  {
+    reason: 'a missing arrival time',
+    changes: { expectedArrivalTime: undefined },
+    fields: ['expectedArrivalTime']
+  },
+  {
+    reason: 'an impossible calendar date',
+    changes: { expectedArrivalDate: '2027-02-31' },
+    fields: ['expectedArrivalDate']
+  },
+  {
+    reason: 'a malformed arrival year',
+    changes: { expectedArrivalDate: '27-01-01' },
+    fields: ['expectedArrivalDate']
+  },
+  {
+    reason: 'an invalid arrival hour',
+    changes: { expectedArrivalTime: '24:00' },
+    fields: ['expectedArrivalTime']
+  },
+  {
+    reason: 'an invalid arrival minute',
+    changes: { expectedArrivalTime: '09:60' },
+    fields: ['expectedArrivalTime']
+  }
+]) {
+  test(`saving ${reason} returns 400`, async ({ request }) => {
+    const id = await createDraft(request)
+    const response = await patchNotification(request, id, {
+      arrival: { ...arrivalOn(arrivalDate('tomorrow'), '12:00'), ...changes }
+    })
+
+    expect(response.status()).toBe(400)
+    expect(await response.json()).toMatchObject({
+      type: validationErrorType,
+      errors: Object.fromEntries(
+        fields.map((field) => [
+          `notification.arrival.${field}`,
+          expect.any(String)
+        ])
+      )
+    })
+  })
+}
+
+test('saving an arrival in the past returns 400', async ({ request }) => {
+  const id = await createDraft(request)
+  const response = await patchNotification(request, id, {
+    arrival: arrivalOn(arrivalDate('yesterday'), '12:00')
+  })
+
+  expect(response.status()).toBe(400)
+  expect(await response.json()).toMatchObject({
+    type: validationErrorType,
+    errors: {
+      'notification.arrival.expectedArrivalTime':
+        'Expected arrival must not be in the past'
+    }
+  })
+})
+
 test('saving an EU country without a CHED returns 200', async ({ request }) => {
   const id = await createDraft(request)
   const response = await patchNotification(request, id, euExport)
@@ -97,6 +254,12 @@ test('changing from a rest-of-world country to an EU country removes the saved C
   const saved = await getSavedNotification(request, id)
   expect(saved).toMatchObject({ ...euExport, exportRegion: 'EU' })
   expect(saved).not.toHaveProperty('ched')
+
+  const missingChed = await patchNotification(request, id, {
+    countryOfExport: restOfWorldExport.countryOfExport
+  })
+  expect(missingChed.status()).toBe(400)
+  expect(await getSavedNotification(request, id)).toEqual(saved)
 })
 
 test('updating the country of export with a three-letter code returns 400', async ({
@@ -130,13 +293,6 @@ for (const { reason, notification } of [
   {
     reason: 'an EU country with a CHED',
     notification: { ...euExport, ched }
-  },
-  {
-    reason: 'a CHED reference in the wrong format',
-    notification: {
-      ...restOfWorldExport,
-      ched: { reference: 'CHEDA.GB.2026.1234567' }
-    }
   }
 ]) {
   test(`updating a notification with ${reason} returns 400`, async ({
@@ -148,7 +304,30 @@ for (const { reason, notification } of [
     expect(response.status()).toBe(400)
     expect(await response.json()).toMatchObject({
       status: 400,
-      type: 'https://api.cdp.defra.cloud/problems/validation-error'
+      type: validationErrorType
+    })
+  })
+}
+
+for (const reference of [
+  'CHEDP.GB2026.1234567',
+  'CHEDP.GB.2026.123456',
+  'CHEDD.GB.2026.1234567',
+  'CHEDP.FR.2026.1234567'
+]) {
+  test(`saving the invalid CHED reference ${reference} returns 400`, async ({
+    request
+  }) => {
+    const id = await createDraft(request)
+    const response = await patchNotification(request, id, {
+      ...restOfWorldExport,
+      ched: { reference }
+    })
+
+    expect(response.status()).toBe(400)
+    expect(await response.json()).toMatchObject({
+      type: validationErrorType,
+      errors: { 'notification.ched.reference': expect.any(String) }
     })
   })
 }
