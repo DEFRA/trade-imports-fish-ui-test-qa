@@ -10,6 +10,7 @@ const restOfWorldExport = { countryOfExport: 'JP', ched }
 const validationErrorType =
   'https://api.cdp.defra.cloud/problems/validation-error'
 
+// The API takes one YYYY-MM-DD string, unlike the UI's separate date inputs.
 function arrivalOn(
   { year, month, day },
   expectedArrivalTime,
@@ -38,6 +39,7 @@ function patchNotification(request, id, notification, owner = organisationId) {
   })
 }
 
+// Read the draft back separately to check what the API actually saved.
 async function getSavedNotification(request, id) {
   const response = await request.get(`/notifications/${id}`, {
     maxRedirects: 0
@@ -90,6 +92,7 @@ test('saving a repeated autumn arrival time uses the first 01:30 occurrence', as
   expect(await getSavedNotification(request, id)).toMatchObject({
     arrival: {
       ...arrival,
+      // The first 01:30 is in BST; the second would be 01:30 UTC.
       expectedArrivalAt: `${arrival.expectedArrivalDate}T00:30:00Z`
     }
   })
@@ -136,6 +139,7 @@ test('saving and amending arrival details preserves the draft and transport', as
   }
 })
 
+// JSON omits properties set to undefined, so the API sees them as missing.
 for (const { reason, changes, fields } of [
   {
     reason: 'an empty arrival section',
@@ -268,6 +272,7 @@ test('updating the country of export with a three-letter code returns 400', asyn
   const id = await createDraft(request)
   const response = await patchNotification(request, id, {
     countryOfExport: 'FRA',
+    // Include a valid CHED so a missing reference doesn't mask the code error.
     ched
   })
 

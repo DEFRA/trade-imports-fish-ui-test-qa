@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { expect, test } from '@playwright/test'
 import { createNotification, organisationId } from './notifications.js'
 
+// Create test data on demand so GET doesn't rely on a pre-existing draft.
 async function createDraft(request, mode) {
   const key = randomUUID()
   const notification = { transport: { mode } }
@@ -41,7 +42,8 @@ test('retrieving a draft returns its saved arrival details and UTC timestamp', a
 }) => {
   const now = new Date()
   const year = now.getUTCFullYear()
-  // Two summer dates avoid rolling beyond the one-year limit near 1 July.
+  // Use British Summer Time to check that GET returns a converted UTC time.
+  // August provides a fallback when July is too close or has just passed.
   const summerDate = [
     Date.UTC(year, 6, 1),
     Date.UTC(year, 7, 1),
@@ -94,6 +96,7 @@ test('retrieving two drafts by ID returns the correct draft for each', async ({
 })
 
 test('retrieving an unknown notification returns 404', async ({ request }) => {
+  // A fresh UUID has a valid format but no matching draft.
   const response = await request.get(`/notifications/${randomUUID()}`, {
     maxRedirects: 0
   })
