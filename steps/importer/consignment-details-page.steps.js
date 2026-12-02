@@ -21,11 +21,15 @@ When(
   }
 )
 
-// when is yesterday, today, tomorrow or the day after tomorrow
 When(
   'I enter the arrival date of {string}',
   async ({ page, entered }, when) => {
     entered.date = arrivalDate(when)
+    // eslint-disable-next-line playwright/no-skipped-test
+    test.skip(
+      !entered.date,
+      'No UK clock change safely within the arrival window'
+    )
     await new ConsignmentDetailsPage(page).enterDate(entered.date)
   }
 )

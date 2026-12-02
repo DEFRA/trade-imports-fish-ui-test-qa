@@ -81,6 +81,21 @@ Feature: Consignment details page - arrival details
     Then I am on the consignment details page
     And the error summary says "The expected date and time of arrival must be at least 2 hours in the future"
 
+  Scenario: An arrival just inside the one-year limit is accepted
+    When I select the port of entry "Dover"
+    And I enter the arrival date of "the day before the one-year arrival limit"
+    And I enter the arrival time hour "12" minute "00"
+    And I save and continue
+    Then I am on the next step page
+
+  Scenario: An arrival beyond the one-year limit is rejected
+    When I select the port of entry "Dover"
+    And I enter the arrival date of "the day after the one-year arrival limit"
+    And I enter the arrival time hour "12" minute "00"
+    And I save and continue
+    Then I am on the consignment details page
+    And the error summary says "The expected date and time of arrival must be no more than 1 year in the future"
+
   # --- Arrival time ---
 
   # The hint tells the user to use the 24-hour clock
@@ -156,6 +171,29 @@ Feature: Consignment details page - arrival details
       | hour | minute |
       | 00   | 00     |
       | 23   | 59     |
+
+  # --- UK clock changes ---
+
+  Scenario: A nonexistent arrival time is rejected when the UK clocks go forward
+    When I select the port of entry "Portsmouth"
+    And I enter the arrival date of "the next UK spring clock change"
+    And I enter the arrival time hour "01" minute "30"
+    And I save and continue
+    Then I am on the consignment details page
+    And the error summary says "The expected time of arrival does not exist on this date because the UK clocks go forward"
+    And the field error says "The expected time of arrival does not exist on this date because the UK clocks go forward"
+    # TODO: Verify the rejected arrival does not update the stored draft.
+
+  Scenario: A repeated arrival time is accepted when the UK clocks go back
+    When I select the port of entry "Portsmouth"
+    And I enter the arrival date of "the next UK autumn clock change"
+    And I enter the arrival time hour "01" minute "30"
+    And I save and continue
+    Then I am on the next step page
+    When I reopen the consignment details page
+    Then the arrival date is the date I entered
+    And the arrival time is hour "01" minute "30"
+    # TODO: Verify expectedArrivalAt is 00:30 UTC, the first occurrence of 01:30.
 
   # --- Saving and amending ---
 
