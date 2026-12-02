@@ -64,6 +64,10 @@ export function arrivalDate(when) {
     throw new Error(`Unknown arrival date "${when}"`)
   }
 
+  if (!date) {
+    return null
+  }
+
   return {
     day: String(date.getUTCDate()),
     month: String(date.getUTCMonth() + 1),
@@ -79,14 +83,15 @@ function oneYearFrom({ year, month, day }, offset) {
 }
 
 function nextUkClockChange(today, month) {
-  // Keep the 01:30 arrival safely beyond the two-hour notice window.
+  // Leave calendar-day buffers around both time-of-day cutoffs.
   const earliest = new Date(
     Date.UTC(today.year, today.month - 1, today.day + 2)
   )
+  const latest = oneYearFrom(today, -1)
   const thisYear = lastSundayOfMonth(today.year, month)
-  return thisYear < earliest
-    ? lastSundayOfMonth(today.year + 1, month)
-    : thisYear
+  const next =
+    thisYear < earliest ? lastSundayOfMonth(today.year + 1, month) : thisYear
+  return next <= latest ? next : null
 }
 
 function lastSundayOfMonth(year, month) {
