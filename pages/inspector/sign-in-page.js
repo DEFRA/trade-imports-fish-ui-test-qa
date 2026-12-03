@@ -7,8 +7,8 @@ export class SignInPage extends BasePage {
     await super.open(SignInPage.path)
   }
 
-  async signInAs(testUser) {
-    await this.page.getByRole('radio', { name: testUser }).check()
+  async signInAs(userName) {
+    await this.page.getByRole('radio', { name: userName }).check()
     await this.clickContinue()
   }
 }

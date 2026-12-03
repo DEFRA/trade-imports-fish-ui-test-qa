@@ -63,6 +63,7 @@ tests/                   the tests, written in Gherkin (*.feature), one folder p
     guidance-page.feature
     transport-details-page.feature
   inspector/
+    sign-in-page.feature
 steps/                   step definitions (Given / When / Then), one file per page, mirroring tests/
 pages/                   page objects: one class per page, mirroring tests/
   base-page.js           shared actions (open a page, cookie banner, heading)
@@ -107,6 +108,12 @@ Set `ENVIRONMENT` first for all of these (see [Quick start](#quick-start)).
 Run `npx bddgen` before `npx playwright test`, so the generated specs match your `.feature` files. `npm test` does it for you. On Mac or Linux use `&&` in place of `;`.
 
 Tags in use are `@importer` and `@inspector`. They are written at the top of a `.feature` file.
+
+The inspector dashboard access scenarios use the CDP test mock users and
+seeded Dover and Felixstowe notification references and counts. Keep those
+expectations aligned with deliberate changes to the inspector fixtures.
+The dashboard return scenario is marked `@fixme` while the notification back
+link discards the dashboard selections.
 
 Add `--headed` to any command to watch the browser, or `--debug` to step through.
 
