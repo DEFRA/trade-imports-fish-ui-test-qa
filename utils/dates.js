@@ -5,6 +5,16 @@ const DAY_OFFSETS = {
   'the day after tomorrow': 2
 }
 
+const UK_CLOCK_CHANGE_MONTHS = {
+  'the next UK spring clock change': 3,
+  'the next UK autumn clock change': 10
+}
+
+const ONE_YEAR_LIMIT_OFFSETS = {
+  'the day before the one-year arrival limit': -1,
+  'the day after the one-year arrival limit': 1
+}
+
 // The service works to UK time, so dates and times are the UK ones, whatever timezone the tests run in
 function ukParts(instant) {
   const parts = new Intl.DateTimeFormat('en-GB', {
@@ -38,20 +48,64 @@ export function arrivalDateTimeFromNow(minutes) {
 
 export function arrivalDate(when) {
   const offset = DAY_OFFSETS[when]
-  if (offset === undefined) {
-    throw new Error(`Unknown arrival date "${when}"`)
-  }
-
+  const clockChangeMonth = UK_CLOCK_CHANGE_MONTHS[when]
+  const yearLimitOffset = ONE_YEAR_LIMIT_OFFSETS[when]
   const today = ukParts(new Date())
 
   // UTC arithmetic keeps clock changes from moving the date
-  const date = new Date(
-    Date.UTC(today.year, today.month - 1, today.day + offset)
-  )
+  let date
+  if (offset !== undefined) {
+    date = new Date(Date.UTC(today.year, today.month - 1, today.day + offset))
+  } else if (
+    when === 'the next arrival date with a single-digit day and month'
+  ) {
+    const earliest = new Date(
+      Date.UTC(today.year, today.month - 1, today.day + 2)
+    )
+    const month = earliest.getUTCMonth() + (earliest.getUTCDate() === 1 ? 0 : 1)
+    date = new Date(
+      Date.UTC(earliest.getUTCFullYear(), month < 9 ? month : 12, 1)
+    )
+  } else if (clockChangeMonth !== undefined) {
+    date = nextUkClockChange(today, clockChangeMonth)
+  } else if (yearLimitOffset !== undefined) {
+    date = oneYearFrom(today, yearLimitOffset)
+  } else {
+    throw new Error(`Unknown arrival date "${when}"`)
+  }
+
+  if (!date) {
+    return null
+  }
 
   return {
     day: String(date.getUTCDate()),
     month: String(date.getUTCMonth() + 1),
     year: String(date.getUTCFullYear())
   }
+}
+
+function oneYearFrom({ year, month, day }, offset) {
+  const lastDay = new Date(Date.UTC(year + 1, month, 0)).getUTCDate()
+  return new Date(
+    Date.UTC(year + 1, month - 1, Math.min(day, lastDay) + offset)
+  )
+}
+
+function nextUkClockChange(today, month) {
+  // Leave calendar-day buffers around both time-of-day cutoffs.
+  const earliest = new Date(
+    Date.UTC(today.year, today.month - 1, today.day + 2)
+  )
+  const latest = oneYearFrom(today, -1)
+  const thisYear = lastSundayOfMonth(today.year, month)
+  const next =
+    thisYear < earliest ? lastSundayOfMonth(today.year + 1, month) : thisYear
+  return next <= latest ? next : null
+}
+
+function lastSundayOfMonth(year, month) {
+  const date = new Date(Date.UTC(year, month, 0))
+  date.setUTCDate(date.getUTCDate() - date.getUTCDay())
+  return date
 }

@@ -13,6 +13,81 @@ When('I select the port of entry {string}', async ({ page }, port) => {
   await new ConsignmentDetailsPage(page).selectPort(port)
 })
 
+Given('I have entered valid arrival details', async ({ page }) => {
+  const details = new ConsignmentDetailsPage(page)
+  await details.selectPort('Dover')
+  await details.enterDate(arrivalDate('tomorrow'))
+  await details.enterTime('09', '30')
+})
+
+When(
+  'I select {string} as the country of export',
+  async ({ page }, country) => {
+    await new ConsignmentDetailsPage(page).selectCountry(country)
+  }
+)
+
+When('I enter the CHED reference {string}', async ({ page }, reference) => {
+  await new ConsignmentDetailsPage(page).chedReference().fill(reference)
+})
+
+Then(
+  'the selected country of export is {string}',
+  async ({ page }, country) => {
+    await expect(new ConsignmentDetailsPage(page).selectedCountry()).toHaveText(
+      country
+    )
+  }
+)
+
+Then('the CHED reference field is hidden', async ({ page }) => {
+  const details = new ConsignmentDetailsPage(page)
+  await expect(details.chedReference()).toBeHidden()
+  await expect(details.chedGuidance()).toBeHidden()
+})
+
+Then('the CHED reference field contains {string}', async ({ page }, value) => {
+  const field = new ConsignmentDetailsPage(page).chedReference()
+  await expect(field).toBeVisible()
+  await expect(field).toHaveValue(value)
+})
+
+Then(
+  'the CHED reference field has an example and keyboard-accessible TRACES NT guidance',
+  async ({ page }) => {
+    const details = new ConsignmentDetailsPage(page)
+    await expect(details.chedReference()).toHaveAccessibleDescription(
+      'For example, CHEDP.GB.2026.1234567'
+    )
+    await details.chedGuidance().press('Enter')
+    const link = details.tracesGuidanceLink()
+    await expect(link).toBeVisible()
+    await expect(link).toHaveAttribute(
+      'href',
+      'https://webgate.ec.europa.eu/imsoc-guide/tracesnt-help/Content/en/documents-certificates/ched.html'
+    )
+  }
+)
+
+Then(
+  'the {string} error links to the field and says {string}',
+  async ({ page }, fieldId, message) => {
+    const details = new ConsignmentDetailsPage(page)
+    const link = details.errorSummary().getByRole('link', {
+      name: message,
+      exact: true
+    })
+    await expect(link).toHaveAttribute('href', `#${fieldId}`)
+    await expect(page.locator(`#${fieldId}-error`)).toContainText(message)
+    const field = page.locator(`#${fieldId}`)
+    await expect(field).toHaveAccessibleDescription(
+      new RegExp(RegExp.escape(message))
+    )
+    await link.click()
+    await expect(field).toBeFocused()
+  }
+)
+
 // For dates that depend on today, use the step below instead
 When(
   'I enter the arrival date day {string} month {string} year {string}',
@@ -21,11 +96,15 @@ When(
   }
 )
 
-// when is yesterday, today, tomorrow or the day after tomorrow
 When(
   'I enter the arrival date of {string}',
   async ({ page, entered }, when) => {
     entered.date = arrivalDate(when)
+    // eslint-disable-next-line playwright/no-skipped-test
+    test.skip(
+      !entered.date,
+      'No UK clock change safely within the arrival window'
+    )
     await new ConsignmentDetailsPage(page).enterDate(entered.date)
   }
 )
@@ -74,8 +153,8 @@ Then('I am on the consignment details page', async ({ page }) => {
   await expect(page).toHaveURL(/\/notification\/consignment-details$/)
 })
 
-Then('I am on the next step page', async ({ page }) => {
-  await expect(page).toHaveURL(/\/notification\/next-step$/)
+Then('I am redirected to commodity details', async ({ page }) => {
+  await expect(page).toHaveURL(/\/notification\/commodity-details$/)
 })
 
 Then('the arrival time hint says {string}', async ({ page }, hint) => {
