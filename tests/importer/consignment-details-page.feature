@@ -226,6 +226,17 @@ Feature: Consignment details page - arrival and additional details
     And the arrival date is the date I entered
     And the arrival time is hour "14" minute "30"
 
+  Scenario: Single-digit arrival date and time inputs are accepted and saved
+    When I select the port of entry "Dover"
+    And I enter the arrival date of "the next arrival date with a single-digit day and month"
+    And I enter the arrival time hour "1" minute "1"
+    And I select "France" as the country of export
+    And I save and continue
+    Then I am redirected to commodity details
+    When I reopen the consignment details page
+    Then the arrival date is the date I entered
+    And the arrival time is hour "01" minute "01"
+
   Scenario: Arrival details can be changed and saved again before submission
     Given I select the port of entry "Dover"
     And I enter the arrival date of "tomorrow"

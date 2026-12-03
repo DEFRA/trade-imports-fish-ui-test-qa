@@ -56,6 +56,16 @@ export function arrivalDate(when) {
   let date
   if (offset !== undefined) {
     date = new Date(Date.UTC(today.year, today.month - 1, today.day + offset))
+  } else if (
+    when === 'the next arrival date with a single-digit day and month'
+  ) {
+    const earliest = new Date(
+      Date.UTC(today.year, today.month - 1, today.day + 2)
+    )
+    const month = earliest.getUTCMonth() + (earliest.getUTCDate() === 1 ? 0 : 1)
+    date = new Date(
+      Date.UTC(earliest.getUTCFullYear(), month < 9 ? month : 12, 1)
+    )
   } else if (clockChangeMonth !== undefined) {
     date = nextUkClockChange(today, clockChangeMonth)
   } else if (yearLimitOffset !== undefined) {
