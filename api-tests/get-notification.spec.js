@@ -37,9 +37,7 @@ test('retrieving an existing notification returns the saved draft', async ({
   })
 })
 
-test('retrieving a draft returns its saved arrival details and UTC timestamp', async ({
-  request
-}) => {
+function nextSummerArrivalDate() {
   const now = new Date()
   const year = now.getUTCFullYear()
   // Use British Summer Time to check that GET returns a converted UTC time.
@@ -49,7 +47,13 @@ test('retrieving a draft returns its saved arrival details and UTC timestamp', a
     Date.UTC(year, 7, 1),
     Date.UTC(year + 1, 6, 1)
   ].find((date) => date - now.getTime() >= 2 * 24 * 60 * 60 * 1000)
-  const expectedArrivalDate = new Date(summerDate).toISOString().slice(0, 10)
+  return new Date(summerDate).toISOString().slice(0, 10)
+}
+
+test('retrieving a draft returns its saved arrival details and UTC timestamp', async ({
+  request
+}) => {
+  const expectedArrivalDate = nextSummerArrivalDate()
   const arrival = {
     portOfEntry: 'DOVER',
     expectedArrivalDate,
@@ -72,6 +76,59 @@ test('retrieving a draft returns its saved arrival details and UTC timestamp', a
       }
     }
   })
+})
+
+test('the same draft gains consignment details after transport is saved', async ({
+  request
+}) => {
+  const { id, reference } = await createDraft(request, 'VESSEL')
+  const before = await getDraft(request, id)
+  const transport = { mode: 'VESSEL' }
+  const draftIdentity = { id, reference, organisationId, status: 'DRAFT' }
+
+  expect(before).toMatchObject({
+    ...draftIdentity,
+    notification: { transport }
+  })
+  expect(before.updatedAt).toBe(before.createdAt)
+  for (const field of ['arrival', 'countryOfExport', 'exportRegion', 'ched']) {
+    expect(before.notification).not.toHaveProperty(field)
+  }
+
+  const expectedArrivalDate = nextSummerArrivalDate()
+  const arrival = {
+    portOfEntry: 'TILBURY',
+    expectedArrivalDate,
+    expectedArrivalTime: '11:11'
+  }
+  const consignment = {
+    arrival,
+    countryOfExport: 'GB',
+    ched: { reference: 'CHEDP.GB.2026.1234567' }
+  }
+  const updated = await request.patch(`/notifications/${id}`, {
+    data: { organisationId, notification: consignment },
+    maxRedirects: 0
+  })
+
+  expect(updated.status()).toBe(200)
+  const after = await getDraft(request, id)
+  expect(after).toMatchObject({
+    ...draftIdentity,
+    createdAt: before.createdAt,
+    notification: {
+      ...consignment,
+      transport,
+      exportRegion: 'REST_OF_WORLD',
+      arrival: {
+        ...arrival,
+        expectedArrivalAt: `${expectedArrivalDate}T10:11:00Z`
+      }
+    }
+  })
+  expect(Date.parse(after.updatedAt)).toBeGreaterThan(
+    Date.parse(before.updatedAt)
+  )
 })
 
 test('retrieving two drafts by ID returns the correct draft for each', async ({
