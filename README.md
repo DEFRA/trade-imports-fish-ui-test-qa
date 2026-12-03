@@ -109,12 +109,6 @@ Run `npx bddgen` before `npx playwright test`, so the generated specs match your
 
 Tags in use are `@importer` and `@inspector`. They are written at the top of a `.feature` file.
 
-The inspector dashboard access scenarios use the CDP test mock users and
-seeded Dover and Felixstowe notification references and counts. Keep those
-expectations aligned with deliberate changes to the inspector fixtures.
-The dashboard return scenario is marked `@fixme` while the notification back
-link discards the dashboard selections.
-
 Add `--headed` to any command to watch the browser, or `--debug` to step through.
 
 `npm test` generates the specs and clears old results first, so the report is clean. `npx playwright test` does neither.
