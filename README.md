@@ -62,8 +62,11 @@ tests/                   the tests, written in Gherkin (*.feature), one folder p
     home-page.feature
     guidance-page.feature
     transport-details-page.feature
+    consignment-details-page.feature
   inspector/
     sign-in-page.feature
+    dashboard-access.feature
+    dashboard.feature
 steps/                   step definitions (Given / When / Then), one file per page, mirroring tests/
 pages/                   page objects: one class per page, mirroring tests/
   base-page.js           shared actions (open a page, cookie banner, heading)
@@ -77,7 +80,7 @@ bin/publish-tests.sh     uploads the report to S3 (CDP)
 
 Tests are written as plain-English scenarios (BDD) using [playwright-bdd](https://github.com/vitalets/playwright-bdd). `bddgen` turns each `.feature` file into a Playwright spec in `.features-gen/`, keeping the same folders, and Playwright runs those. `npm test` does this for you.
 
-Under each service folder there is one file per page, named after the page (`home-page`, `guidance-page`, `transport-details-page`).
+Feature files are grouped by page or behaviour. The inspector dashboard features cover access and port-scoped results, summary and tab counts, filtering and clearing filters, and the no-results search state.
 
 ## Running tests
 
@@ -107,13 +110,23 @@ Set `ENVIRONMENT` first for all of these (see [Quick start](#quick-start)).
 
 Run `npx bddgen` before `npx playwright test`, so the generated specs match your `.feature` files. `npm test` does it for you. On Mac or Linux use `&&` in place of `;`.
 
-Tags in use are `@importer` and `@inspector`. They are written at the top of a `.feature` file.
+Use `@importer` and `@inspector` at the top of a `.feature` file to identify the service.
 
 Add `--headed` to any command to watch the browser, or `--debug` to step through.
 
 `npm test` generates the specs and clears old results first, so the report is clean. `npx playwright test` does neither.
 
 To see the result, the terminal shows a tick or cross per test. For the full report run `npx playwright show-report` (press `Ctrl+C` to stop it).
+
+### Inspector dashboard tests
+
+To run just the dashboard results scenarios against CDP `test`, set `ENVIRONMENT=test`, then run:
+
+```bash
+npx bddgen && npx playwright test inspector/dashboard.feature.spec.js
+```
+
+The scenario **Returning from a notification restores the dashboard selections and result order** is marked `@fixme`, so Playwright skips it rather than reporting it as a failure. The notification Back link currently returns to `/inspections` without restoring the dashboard selections. Remove the tag and rerun the scenario once the bug is fixed.
 
 ### Running tests from VS Code
 
