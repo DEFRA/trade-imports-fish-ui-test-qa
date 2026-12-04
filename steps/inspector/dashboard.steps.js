@@ -321,19 +321,13 @@ Then('the {string} sort is reference descending', async ({ page }, tabName) => {
   await expect(panel.getByLabel('Sort direction')).toHaveValue('desc')
 })
 
-When(
-  'I filter by status {string}',
-  async ({ page }, status) => {
-    await new DashboardPage(page).filterByStatusDropdown(status)
-  }
-)
+When('I filter by status {string}', async ({ page }, status) => {
+  await new DashboardPage(page).filterByStatusDropdown(status)
+})
 
-When(
-  'I filter by exporting country {string}',
-  async ({ page }, country) => {
-    await new DashboardPage(page).filterByExportingCountry(country)
-  }
-)
+When('I filter by exporting country {string}', async ({ page }, country) => {
+  await new DashboardPage(page).filterByExportingCountry(country)
+})
 
 When('I apply the filters', async ({ page }) => {
   await new DashboardPage(page).applyFilters()

@@ -122,23 +122,6 @@ export class DashboardPage extends BasePage {
     await this.page.getByRole('button', { name: 'Apply', exact: true }).click()
   }
 
-  async debugDashboard() {
-    // Debug method to inspect page structure
-    const selects = await this.page.locator('select').all()
-    console.log(`Found ${selects.length} select elements`)
-    
-    for (let i = 0; i < selects.length; i++) {
-      const name = await selects[i].getAttribute('name')
-      const id = await selects[i].getAttribute('id')
-      const labels = await this.page.locator('label').all()
-      console.log(`Select ${i}: name="${name}", id="${id}"`)
-    }
-    
-    // Check for all labels
-    const allLabels = await this.page.locator('label').allInnerTexts()
-    console.log('All labels on page:', allLabels)
-  }
-
   async search(tabName, text) {
     await this.searchbox(tabName).fill(text)
     await this.tabPanel(tabName)
@@ -151,7 +134,6 @@ export class DashboardPage extends BasePage {
       label: status
     })
     await this.page.getByRole('button', { name: 'Apply filters' }).click()
-    await this.page.waitForLoadState('networkidle')
   }
 
   async sortBy(tabName, sortBy, direction) {
@@ -163,13 +145,15 @@ export class DashboardPage extends BasePage {
     await tabPanel.getByRole('button', { name: 'Apply', exact: true }).click()
   }
 
-  results(tabName) {
+  results(_tabName) {
     // Results are shown as rows with notification reference and details
-    return this.page.locator('tr').filter({ has: this.page.locator('.inspection-dashboard__reference') })
+    return this.page
+      .locator('tr')
+      .filter({ has: this.page.locator('.inspection-dashboard__reference') })
   }
 
-  topResult(tabName) {
-    return this.results(tabName).first()
+  topResult(_tabName) {
+    return this.results(_tabName).first()
   }
 
   referenceIn(result) {
