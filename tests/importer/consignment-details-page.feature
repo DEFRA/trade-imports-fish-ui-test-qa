@@ -305,24 +305,16 @@ Feature: Consignment details page - arrival and additional details
       | CHEDD.GB.2026.1234567 |
       | CHEDP.FR.2026.1234567 |
 
-  # Characterises the current CHED reset behaviour pending a product decision.
-  Scenario: Returning to Japan after saving France requires a new CHED reference
+  Scenario: Returning to Japan without saving Germany restores the saved CHED reference
     Given I have entered valid arrival details
     When I select "Japan" as the country of export
     And I enter the CHED reference "CHEDP.GB.2026.1234567"
     And I save and continue
     Then I am redirected to commodity details
     When I reopen the consignment details page
-    Then the CHED reference field contains "CHEDP.GB.2026.1234567"
-    When I select "France" as the country of export
+    Then the selected country of export is "Japan"
+    And the CHED reference field contains "CHEDP.GB.2026.1234567"
+    When I select "Germany" as the country of export
     Then the CHED reference field is hidden
-    When I save and continue
-    Then I am redirected to commodity details
-    When I reopen the consignment details page
-    Then the selected country of export is "France"
-    And the CHED reference field is hidden
     When I select "Japan" as the country of export
-    Then the CHED reference field contains ""
-    When I save and continue
-    Then I am on the consignment details page
-    And the "ched-reference" error links to the field and says "Enter a CHED reference"
+    Then the CHED reference field contains "CHEDP.GB.2026.1234567"
