@@ -90,7 +90,7 @@ export class DashboardPage extends BasePage {
   }
 
   searchbox(tabName) {
-    return this.tabPanel(tabName).getByRole('searchbox', {
+    return this.tabPanel(tabName).getByRole('combobox', {
       name: 'Notification reference or importer name'
     })
   }
@@ -155,11 +155,12 @@ export class DashboardPage extends BasePage {
   }
 
   async sortBy(tabName, sortBy, direction) {
-    await this.page.getByLabel('Sort by').selectOption({ label: sortBy })
-    await this.page.waitForLoadState('networkidle')
-    await this.page.getByLabel('Sort direction').selectOption({ label: direction })
-    await this.page.getByRole('button', { name: 'Apply sort' }).click()
-    await this.page.waitForLoadState('networkidle')
+    const tabPanel = this.tabPanel(tabName)
+    await tabPanel.getByLabel('Sort by').selectOption({ label: sortBy })
+    await tabPanel
+      .getByLabel('Sort direction')
+      .selectOption({ label: direction })
+    await tabPanel.getByRole('button', { name: 'Apply', exact: true }).click()
   }
 
   results(tabName) {

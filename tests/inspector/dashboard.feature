@@ -59,15 +59,19 @@ Feature: Inspector dashboard search, filter and sort
     When I click Clear all on the dashboard
     Then the original Active result message and notification references return
 
-  # CDP currently links back to /inspections without preserving selections.
+  # CDP's notification Back link returns to /inspections without preserving selections.
   @fixme
   Scenario: Returning from a notification restores the dashboard selections and result order
     Given I am on the inspector dashboard
     When I apply the "Awaiting inspection" summary card
-    And I set the "Active" search to "GB-IUU-2026-110", exporting country to "Iceland" and sort by reference descending
+    And I filter by exporting country "Iceland"
+    And I sort the "Active" tab by "Consignment Reference" in "Descending" order
+    And I search the "Active" tab using a partial reference shared by two results
     And I open the first of at least two "Active" results
     And I return to the dashboard using the notification back link
     Then the "Active" tab is selected
+    And the "Active" search term is restored
     And the "Awaiting inspection" summary card is applied
-    And the "Active" search is "GB-IUU-2026-110", exporting country is "Iceland" and sort is reference descending
+    And the active filters show exporting country "Iceland"
+    And the "Active" sort is reference descending
     And the "Active" notification references return in the same order

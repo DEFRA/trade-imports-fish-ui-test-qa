@@ -215,15 +215,28 @@ Then(
 )
 
 When(
-  'I set the {string} search to {string}, exporting country to {string} and sort by reference descending',
-  async ({ page }, tab, query, country) => {
+  'I search the {string} tab using a partial reference shared by two results',
+  async ({ page, entered }, tab) => {
     const dashboard = new DashboardPage(page)
-    const panel = dashboard.tabPanel(tab)
-    await dashboard.searchbox(tab).fill(query)
-    await panel.getByLabel('Exporting country').selectOption({ label: country })
-    await panel.getByLabel('Sort by').selectOption('reference')
-    await panel.getByLabel('Sort direction').selectOption('desc')
-    await panel.getByRole('button', { name: 'Apply', exact: true }).click()
+    const references = dashboard.notificationReferences(tab)
+    await expect(references.nth(1)).toBeVisible()
+    const [first, second] = (await references.allInnerTexts()).map(
+      (reference) => reference.trim()
+    )
+    const maxLength = Math.min(first.length, second.length) - 1
+    let length = 0
+    while (length < maxLength && first[length] === second[length]) {
+      length++
+    }
+
+    const query = first.slice(0, length)
+    expect(
+      query,
+      'The first two results must share a partial reference'
+    ).not.toBe('')
+    await dashboard.search(tab, query)
+    await expect(dashboard.searchbox(tab)).toHaveValue(query)
+    entered.dashboardSearchTerm = query
   }
 )
 
@@ -251,19 +264,11 @@ Then('the {string} tab is selected', async ({ page }, tab) => {
   )
 })
 
-Then(
-  'the {string} search is {string}, exporting country is {string} and sort is reference descending',
-  async ({ page }, tab, query, country) => {
-    const dashboard = new DashboardPage(page)
-    const panel = dashboard.tabPanel(tab)
-    await expect(dashboard.searchbox(tab)).toHaveValue(query)
-    await expect(
-      panel.getByLabel('Exporting country').locator('option:checked')
-    ).toHaveText(country)
-    await expect(panel.getByLabel('Sort by')).toHaveValue('reference')
-    await expect(panel.getByLabel('Sort direction')).toHaveValue('desc')
-  }
-)
+Then('the {string} search term is restored', async ({ page, entered }, tab) => {
+  await expect(new DashboardPage(page).searchbox(tab)).toHaveValue(
+    entered.dashboardSearchTerm
+  )
+})
 
 Then(
   'the {string} notification references return in the same order',
@@ -310,18 +315,11 @@ Then(
   }
 )
 
-Then(
-  'the {string} results are sorted by reference in descending order',
-  async ({ page }, tabName) => {
-    const dashboard = new DashboardPage(page)
-    await expect(dashboard.results(tabName).first()).toBeVisible()
-    const references = (
-      await dashboard.referenceIn(dashboard.results(tabName)).allInnerTexts()
-    ).map((reference) => reference.trim())
-    expect(references.length).toBeGreaterThan(1)
-    expect(references).toEqual([...references].sort().reverse())
-  }
-)
+Then('the {string} sort is reference descending', async ({ page }, tabName) => {
+  const panel = new DashboardPage(page).tabPanel(tabName)
+  await expect(panel.getByLabel('Sort by')).toHaveValue('reference')
+  await expect(panel.getByLabel('Sort direction')).toHaveValue('desc')
+})
 
 When(
   'I filter by status {string}',
