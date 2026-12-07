@@ -1,0 +1,171 @@
+import { BasePage } from '../base-page.js'
+
+const RESULT_HEADING = /^Showing \d+(?: of \d+)? results?$/
+
+export class DashboardPage extends BasePage {
+  static path = '/inspections'
+
+  async open() {
+    await super.open(DashboardPage.path)
+  }
+
+  summaryCard(label) {
+    return this.page
+      .locator('.inspection-dashboard__summary-card')
+      .filter({ has: this.page.getByText(label, { exact: true }) })
+  }
+
+  async applySummaryCard(label) {
+    await this.summaryCard(label)
+      .getByRole('link', { name: /^Apply filter\b/ })
+      .click()
+  }
+
+  summaryCardCount(label) {
+    return this.summaryCard(label).locator('[data-summary-count]')
+  }
+
+  removeSummaryCardFilter(label) {
+    return this.summaryCard(label).getByRole('link', {
+      name: /^Remove filter\b/
+    })
+  }
+
+  async filterByStatusDropdown(status) {
+    await this.page
+      .getByRole('combobox', { name: 'Status', exact: true })
+      .selectOption({ label: status })
+  }
+
+  async filterByExportingCountry(country) {
+    await this.page
+      .getByRole('combobox', { name: 'Exporting country', exact: true })
+      .selectOption({ label: country })
+  }
+
+  dashboardTab(tabName) {
+    return this.page.getByRole('tab', { name: `${tabName} (` })
+  }
+
+  async selectTab(tabName) {
+    await this.dashboardTab(tabName).click()
+  }
+
+  tabPanel(tabName) {
+    return this.page.getByRole('tabpanel', { name: `${tabName} (` })
+  }
+
+  activeTab() {
+    return this.tabPanel('Active')
+  }
+
+  activeStatusFilter(status) {
+    return this.activeTab().getByRole('link', {
+      name: `Remove filter: Status: ${status}`,
+      exact: true
+    })
+  }
+
+  async clearAllFilters() {
+    await this.activeTab()
+      .getByRole('button', { name: 'Clear all', exact: true })
+      .click()
+  }
+
+  async removeStatusFilter(status) {
+    await this.activeStatusFilter(status).click()
+  }
+
+  notificationTotal(tabName = 'Active') {
+    return this.tabPanel(tabName)
+      .getByRole('heading', { name: RESULT_HEADING })
+      .locator('strong')
+      .last()
+  }
+
+  resultStatus(tabName) {
+    return this.tabPanel(tabName)
+      .getByRole('status')
+      .filter({ has: this.page.getByRole('heading', { name: RESULT_HEADING }) })
+  }
+
+  searchbox(tabName) {
+    return this.tabPanel(tabName).getByLabel(
+      'Notification reference or importer name'
+    )
+  }
+
+  notificationReferences(tabName) {
+    return this.referenceIn(this.notifications(tabName))
+  }
+
+  activeNotifications() {
+    return this.notifications('Active')
+  }
+
+  notifications(tabName) {
+    return this.tabPanel(tabName).locator('.inspection-dashboard__stacked-row')
+  }
+
+  showMoreNotifications(tabName) {
+    return this.tabPanel(tabName).getByRole('link', {
+      name: 'Show more',
+      exact: true
+    })
+  }
+
+  notificationStatusTag(notification) {
+    return this.statusIn(notification).locator('.govuk-tag')
+  }
+
+  async applyFilters() {
+    await this.page.getByRole('button', { name: 'Apply', exact: true }).click()
+  }
+
+  async search(tabName, text) {
+    await this.searchbox(tabName).fill(text)
+    await this.tabPanel(tabName)
+      .getByRole('button', { name: 'Apply', exact: true })
+      .click()
+  }
+
+  async filterByStatus(tabName, status) {
+    const panel = this.tabPanel(tabName)
+    await panel.getByLabel('Status', { exact: true }).selectOption({
+      label: status
+    })
+    await panel.getByRole('button', { name: 'Apply', exact: true }).click()
+  }
+
+  async sortBy(tabName, sortBy, direction) {
+    const tabPanel = this.tabPanel(tabName)
+    await tabPanel.getByLabel('Sort by').selectOption({ label: sortBy })
+    await tabPanel
+      .getByLabel('Sort direction')
+      .selectOption({ label: direction })
+    await tabPanel.getByRole('button', { name: 'Apply', exact: true }).click()
+  }
+
+  results(tabName) {
+    return this.notifications(tabName)
+  }
+
+  topResult(_tabName) {
+    return this.results(_tabName).first()
+  }
+
+  referenceIn(result) {
+    return result.locator('.inspection-dashboard__reference')
+  }
+
+  statusIn(result) {
+    return result.locator('.inspection-dashboard__status')
+  }
+
+  detailIn(result, key) {
+    return result
+      .locator('.govuk-summary-list__row')
+      .filter({ has: this.page.getByText(key, { exact: true }) })
+      .locator('.govuk-summary-list__value')
+  }
+}
