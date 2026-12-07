@@ -130,10 +130,11 @@ export class DashboardPage extends BasePage {
   }
 
   async filterByStatus(tabName, status) {
-    await this.page.getByLabel('Status', { exact: true }).selectOption({
+    const panel = this.tabPanel(tabName)
+    await panel.getByLabel('Status', { exact: true }).selectOption({
       label: status
     })
-    await this.page.getByRole('button', { name: 'Apply filters' }).click()
+    await panel.getByRole('button', { name: 'Apply', exact: true }).click()
   }
 
   async sortBy(tabName, sortBy, direction) {
@@ -145,11 +146,8 @@ export class DashboardPage extends BasePage {
     await tabPanel.getByRole('button', { name: 'Apply', exact: true }).click()
   }
 
-  results(_tabName) {
-    // Results are shown as rows with notification reference and details
-    return this.page
-      .locator('tr')
-      .filter({ has: this.page.locator('.inspection-dashboard__reference') })
+  results(tabName) {
+    return this.notifications(tabName)
   }
 
   topResult(_tabName) {
