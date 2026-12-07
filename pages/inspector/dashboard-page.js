@@ -90,9 +90,9 @@ export class DashboardPage extends BasePage {
   }
 
   searchbox(tabName) {
-    return this.tabPanel(tabName).getByRole('combobox', {
-      name: 'Notification reference or importer name'
-    })
+    return this.tabPanel(tabName).getByLabel(
+      'Notification reference or importer name'
+    )
   }
 
   notificationReferences(tabName) {
