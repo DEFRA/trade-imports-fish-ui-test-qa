@@ -23,7 +23,9 @@ async function getDraft(request, id) {
   return response.json()
 }
 
-test('retrieving an existing notification returns the saved draft', async ({
+// Create a vessel draft and GET it by the returned ID.
+// The response must match the original ID, reference, organisation, draft status and transport.
+test('API-GET-01: retrieving an existing notification returns the saved draft', async ({
   request
 }) => {
   const { id, reference } = await createDraft(request, 'VESSEL')
@@ -50,7 +52,9 @@ function nextSummerArrivalDate() {
   return new Date(summerDate).toISOString().slice(0, 10)
 }
 
-test('retrieving a draft returns its saved arrival details and UTC timestamp', async ({
+// Save an arrival at Dover at 12:30 UK time on a summer date.
+// GET must keep the entered time and also return its UTC equivalent, 11:30Z.
+test('API-GET-02: retrieving a draft returns its saved arrival details and UTC timestamp', async ({
   request
 }) => {
   const expectedArrivalDate = nextSummerArrivalDate()
@@ -78,7 +82,10 @@ test('retrieving a draft returns its saved arrival details and UTC timestamp', a
   })
 })
 
-test('the same draft gains consignment details after transport is saved', async ({
+// GET a new vessel draft before and after saving a Tilbury arrival, GB export and a valid CHED.
+// The second GET must show the saved details and derived region and UTC time, with the same draft
+// identity, transport and creation time, but a later update time.
+test('API-GET-03: the same draft gains consignment details after transport is saved', async ({
   request
 }) => {
   const { id, reference } = await createDraft(request, 'VESSEL')
@@ -131,7 +138,9 @@ test('the same draft gains consignment details after transport is saved', async 
   )
 })
 
-test('retrieving two drafts by ID returns the correct draft for each', async ({
+// Create separate vessel and road drafts. Their references must differ.
+// GET each ID to check it returns that draft's own reference and transport mode.
+test('API-GET-04: retrieving two drafts by ID returns the correct draft for each', async ({
   request
 }) => {
   const vessel = await createDraft(request, 'VESSEL')
@@ -152,7 +161,10 @@ test('retrieving two drafts by ID returns the correct draft for each', async ({
   }
 })
 
-test('retrieving an unknown notification returns 404', async ({ request }) => {
+// GET a valid UUID that was never used to create a draft. Expect a 404 not-found response.
+test('API-GET-05: retrieving an unknown notification returns 404', async ({
+  request
+}) => {
   // A fresh UUID has a valid format but no matching draft.
   const response = await request.get(`/notifications/${randomUUID()}`, {
     maxRedirects: 0
@@ -165,7 +177,9 @@ test('retrieving an unknown notification returns 404', async ({ request }) => {
   })
 })
 
-test('retrieving a notification with a malformed UUID returns 400', async ({
+// GET a draft ID ending in "g", which is not a valid hexadecimal UUID character.
+// Expect a 400 validation error rather than a 404 for a valid but unknown ID.
+test('API-GET-06: retrieving a notification with a malformed UUID returns 400', async ({
   request
 }) => {
   const id = '00000000-0000-0000-0000-00000000000g'

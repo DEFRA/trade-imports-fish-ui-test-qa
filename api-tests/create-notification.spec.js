@@ -6,7 +6,9 @@ import { createNotification, organisationId } from './notifications.js'
 const vesselNotification = { transport: { mode: 'VESSEL' } }
 const vesselDraft = { organisationId, notification: vesselNotification }
 
-test('creating and replaying a valid request returns the same draft', async ({
+// POST a vessel draft with a fresh UUID, then repeat the exact request with the same key.
+// The first POST must return 201; the replay must return 200 and the identical draft, including its reference.
+test('API-CREATE-01: creating and replaying a valid request returns the same draft', async ({
   request
 }) => {
   // The Idempotency-Key UUID identifies the draft and is reused for retries.
@@ -31,9 +33,14 @@ test('creating and replaying a valid request returns the same draft', async ({
   expect(await replay.json()).toEqual(created)
 })
 
-// The replay test covers VESSEL; each remaining mode gets its own test.
-for (const mode of ['AIR_FREIGHT', 'ROAD_VEHICLE']) {
-  test(`creating a notification with ${mode} returns 201`, async ({
+// Create a fresh draft for each mode. POST must return 201 with the requested mode, ID and organisation.
+for (const [testId, mode] of [
+  // Use AIR_FREIGHT to check air transport is accepted at draft creation.
+  ['API-CREATE-02', 'AIR_FREIGHT'],
+  // Use ROAD_VEHICLE to check road transport is accepted at draft creation.
+  ['API-CREATE-03', 'ROAD_VEHICLE']
+]) {
+  test(`${testId}: creating a notification with ${mode} returns 201`, async ({
     request
   }) => {
     const key = randomUUID()
@@ -50,7 +57,9 @@ for (const mode of ['AIR_FREIGHT', 'ROAD_VEHICLE']) {
   })
 }
 
-test('reusing a creation key with a different transport mode returns 409', async ({
+// Create a vessel draft, then reuse its key and organisation with AIR_FREIGHT instead of VESSEL.
+// The second POST must return 409 rather than treating the changed request as a replay.
+test('API-CREATE-04: reusing a creation key with a different transport mode returns 409', async ({
   request
 }) => {
   const key = randomUUID()
@@ -66,26 +75,34 @@ test('reusing a creation key with a different transport mode returns 409', async
   expect(conflict.status()).toBe(409)
 })
 
-// Each case changes one part of a valid request.
-for (const { reason, data = vesselDraft, headers } of [
+// Change one part of an otherwise valid vessel creation request. Each POST must return 400.
+for (const { testId, reason, data = vesselDraft, headers } of [
   {
+    // Send VESSLE instead of VESSEL.
+    testId: 'API-CREATE-05',
     reason: 'a misspelled transport mode',
     data: { organisationId, notification: { transport: { mode: 'VESSLE' } } }
   },
   {
+    // Keep the vessel details and a valid key, but omit organisationId from the body.
+    testId: 'API-CREATE-06',
     reason: 'a missing organisation ID',
     data: { notification: vesselNotification }
   },
   {
+    // Send the valid vessel draft without an Idempotency-Key header.
+    testId: 'API-CREATE-07',
     reason: 'a missing idempotency key',
     headers: {}
   },
   {
+    // Send not-a-uuid as the Idempotency-Key instead of a UUID.
+    testId: 'API-CREATE-08',
     reason: 'a malformed idempotency key',
     headers: { 'Idempotency-Key': 'not-a-uuid' }
   }
 ]) {
-  test(`creating a notification with ${reason} returns 400`, async ({
+  test(`${testId}: creating a notification with ${reason} returns 400`, async ({
     request
   }) => {
     const response = await request.post('/notifications', {
