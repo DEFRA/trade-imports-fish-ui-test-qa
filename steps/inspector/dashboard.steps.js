@@ -5,12 +5,27 @@ import { SignInPage } from '#pages/inspector/sign-in-page.js'
 
 const { Given, When, Then } = createBdd(test)
 
-async function expectAllNotificationsWithStatus(
-  dashboard,
-  tabName,
-  expectedCount,
-  status
-) {
+const seededReferences = {
+  Felixstowe: {
+    all: [
+      10482,
+      ...Array.from({ length: 42 }, (_, index) => 11001 + index).filter(
+        (suffix) => suffix !== 11012
+      )
+    ],
+    completed: [11006, 11014, 11027, 11035]
+  },
+  Dover: {
+    all: [
+      21001,
+      21002,
+      ...Array.from({ length: 40 }, (_, index) => 21004 + index)
+    ],
+    completed: [21009, 21017, 21030, 21038]
+  }
+}
+
+async function loadAllNotifications(dashboard, tabName, expectedCount) {
   const notifications = dashboard.notifications(tabName)
   await expect(notifications.first()).toBeVisible()
   const showMore = dashboard.showMoreNotifications(tabName)
@@ -25,6 +40,20 @@ async function expectAllNotificationsWithStatus(
 
   await expect(notifications).toHaveCount(expectedCount)
   await expect(showMore).toBeHidden()
+  return notifications
+}
+
+async function expectAllNotificationsWithStatus(
+  dashboard,
+  tabName,
+  expectedCount,
+  status
+) {
+  const notifications = await loadAllNotifications(
+    dashboard,
+    tabName,
+    expectedCount
+  )
   for (const notification of await notifications.all()) {
     const tag = dashboard.notificationStatusTag(notification)
     await expect(tag).toBeVisible()
@@ -179,6 +208,28 @@ Then(
       `Completed (${completed})`
     )
     await expect(dashboard.notificationTotal()).toHaveText(String(active))
+  }
+)
+
+Then(
+  'all batches in the {string} tab show only the seeded {string} notifications',
+  async ({ page }, tabName, port) => {
+    const seed = seededReferences[port]
+    expect(seed, `No seeded references for ${port}`).toBeDefined()
+    const suffixes =
+      tabName === 'Completed'
+        ? seed.completed
+        : seed.all.filter((suffix) => !seed.completed.includes(suffix))
+    const expectedReferences = suffixes.map((suffix) => `GB-IUU-2026-${suffix}`)
+    const dashboard = new DashboardPage(page)
+
+    await loadAllNotifications(dashboard, tabName, expectedReferences.length)
+    const actualReferences = await dashboard
+      .notificationReferences(tabName)
+      .allTextContents()
+    expect(
+      actualReferences.map((reference) => reference.trim()).sort()
+    ).toEqual(expectedReferences.sort())
   }
 )
 
@@ -445,8 +496,8 @@ Then(
   'the active filters show exporting country {string}',
   async ({ page }, country) => {
     await expect(
-      page
-        .getByRole('tabpanel', { name: /^Active \(/ })
+      new DashboardPage(page)
+        .activeTab()
         .getByText(`Exporting country: ${country}`, { exact: true })
     ).toBeVisible()
   }

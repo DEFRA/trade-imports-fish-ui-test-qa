@@ -59,8 +59,6 @@ Feature: Inspector dashboard search, filter and sort
     When I click Clear all on the dashboard
     Then the original Active result message and notification references return
 
-  # CDP's notification Back link returns to /inspections without preserving selections.
-  @fixme
   Scenario: Returning from a notification restores the dashboard selections and result order
     Given I am on the inspector dashboard
     When I apply the "Awaiting inspection" summary card
@@ -75,3 +73,12 @@ Feature: Inspector dashboard search, filter and sort
     And the active filters show exporting country "Iceland"
     And the "Active" sort is reference descending
     And the "Active" notification references return in the same order
+
+  Scenario: Returning from a completed notification keeps the Completed tab selected
+    Given I am on the inspector dashboard
+    When I select the "Completed" tab
+    Then the "Completed" tab is selected
+    When I open the first of at least two "Completed" results
+    And I return to the dashboard using the notification back link
+    Then the "Completed" tab is selected
+    And the "Completed" notification references return in the same order

@@ -80,7 +80,7 @@ bin/publish-tests.sh     uploads the report to S3 (CDP)
 
 Tests are written as plain-English scenarios (BDD) using [playwright-bdd](https://github.com/vitalets/playwright-bdd). `bddgen` turns each `.feature` file into a Playwright spec in `.features-gen/`, keeping the same folders, and Playwright runs those. `npm test` does this for you.
 
-Feature files are grouped by page or behaviour. The inspector dashboard features cover access and port-scoped results, summary and tab counts, filtering and clearing filters, and the no-results search state.
+Feature files are grouped by page or behaviour. The inspector dashboard features cover access and port-scoped results, arrival-date sorting and grouping, notification summaries, goods and document details, review tags and current mock arrival timing, result pagination, filtering, and navigation.
 
 ## Running tests
 
@@ -123,10 +123,12 @@ To see the result, the terminal shows a tick or cross per test. For the full rep
 To run just the dashboard results scenarios against CDP `test`, set `ENVIRONMENT=test`, then run:
 
 ```bash
-npx bddgen && npx playwright test inspector/dashboard.feature.spec.js
+npx bddgen && npx playwright test inspector/dashboard-results.feature.spec.js
 ```
 
-The scenario **Returning from a notification restores the dashboard selections and result order** is marked `@fixme`, so Playwright skips it rather than reporting it as a failure. The notification Back link currently returns to `/inspections` without restoring the dashboard selections. Remove the tag and rerun the scenario once the bug is fixed.
+The shared Apply scenario disables browser JavaScript. The arrival timing scenarios check the deployed service's UTC response date against the displayed arrival date and label.
+
+The dashboard search, filter and sort feature checks that the notification Back link restores Active selections and result order, and preserves the Completed tab and its result order when returning from a completed notification.
 
 ### Running tests from VS Code
 
