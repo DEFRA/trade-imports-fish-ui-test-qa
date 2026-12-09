@@ -58,7 +58,7 @@ async function getSavedNotification(request, id) {
 
 // Transport Details
 // POST a vessel draft (201).
-// PATCH the returned ID with ROAD_VEHICLE as the owning organisation (200).
+// PATCH the draft's transport mode to ROAD_VEHICLE using its owning organisation (200).
 // GET the same ID (200) and confirm the transport is now ROAD_VEHICLE.
 test('Update Notifications-01: updating the transport mode with the same organisation returns 200', async ({
   request
