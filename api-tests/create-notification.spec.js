@@ -6,9 +6,11 @@ import { createNotification, organisationId } from './notifications.js'
 const vesselNotification = { transport: { mode: 'VESSEL' } }
 const vesselDraft = { organisationId, notification: vesselNotification }
 
-// POST a vessel draft with a fresh UUID, then repeat the exact request with the same key.
-// The first POST must return 201; the replay must return 200 and the identical draft, including its reference.
-test('API-CREATE-01: creating and replaying a valid request returns the same draft', async ({
+// POST /notifications with a vessel and a fresh Idempotency-Key.
+// Expect 201 and a DRAFT with that ID, the requested organisation and transport, and a generated reference.
+// POST the same body and key again.
+// Expect 200 and the entire original draft, including its reference.
+test('Create Notifications-01: creating and replaying a valid request returns the same draft', async ({
   request
 }) => {
   // The Idempotency-Key UUID identifies the draft and is reused for retries.
@@ -33,12 +35,13 @@ test('API-CREATE-01: creating and replaying a valid request returns the same dra
   expect(await replay.json()).toEqual(created)
 })
 
-// Create a fresh draft for each mode. POST must return 201 with the requested mode, ID and organisation.
+// POST /notifications with a fresh key for each transport mode.
+// Expect 201 and a DRAFT with the requested mode and organisation and an ID matching the key.
 for (const [testId, mode] of [
   // Use AIR_FREIGHT to check air transport is accepted at draft creation.
-  ['API-CREATE-02', 'AIR_FREIGHT'],
+  ['Create Notifications-02', 'AIR_FREIGHT'],
   // Use ROAD_VEHICLE to check road transport is accepted at draft creation.
-  ['API-CREATE-03', 'ROAD_VEHICLE']
+  ['Create Notifications-03', 'ROAD_VEHICLE']
 ]) {
   test(`${testId}: creating a notification with ${mode} returns 201`, async ({
     request
@@ -57,9 +60,10 @@ for (const [testId, mode] of [
   })
 }
 
-// Create a vessel draft, then reuse its key and organisation with AIR_FREIGHT instead of VESSEL.
-// The second POST must return 409 rather than treating the changed request as a replay.
-test('API-CREATE-04: reusing a creation key with a different transport mode returns 409', async ({
+// POST /notifications with VESSEL. Expect 201.
+// POST again with the same key and organisation but change the mode to AIR_FREIGHT.
+// Expect 409 because a changed body is not an exact replay.
+test('Create Notifications-04: reusing a creation key with a different transport mode returns 409', async ({
   request
 }) => {
   const key = randomUUID()
@@ -75,29 +79,31 @@ test('API-CREATE-04: reusing a creation key with a different transport mode retu
   expect(conflict.status()).toBe(409)
 })
 
-// Change one part of an otherwise valid vessel creation request. Each POST must return 400.
+// For each case, POST /notifications with one invalid or missing part of an otherwise valid
+// vessel creation request.
+// Expect 400. These cases don't read the draft back.
 for (const { testId, reason, data = vesselDraft, headers } of [
   {
     // Send VESSLE instead of VESSEL.
-    testId: 'API-CREATE-05',
+    testId: 'Create Notifications-05',
     reason: 'a misspelled transport mode',
     data: { organisationId, notification: { transport: { mode: 'VESSLE' } } }
   },
   {
     // Keep the vessel details and a valid key, but omit organisationId from the body.
-    testId: 'API-CREATE-06',
+    testId: 'Create Notifications-06',
     reason: 'a missing organisation ID',
     data: { notification: vesselNotification }
   },
   {
     // Send the valid vessel draft without an Idempotency-Key header.
-    testId: 'API-CREATE-07',
+    testId: 'Create Notifications-07',
     reason: 'a missing idempotency key',
     headers: {}
   },
   {
     // Send not-a-uuid as the Idempotency-Key instead of a UUID.
-    testId: 'API-CREATE-08',
+    testId: 'Create Notifications-08',
     reason: 'a malformed idempotency key',
     headers: { 'Idempotency-Key': 'not-a-uuid' }
   }
