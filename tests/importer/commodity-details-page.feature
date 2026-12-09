@@ -10,7 +10,7 @@ Feature: Commodity details
     And I save and continue
     And I am redirected to commodity details
 
-  # V1 — FISB-75: required commodity details
+  # Commodity Details-01 — required commodity details
   Scenario Outline: An entry with <details> cannot be added
     When I enter commodity code "<code>", species "<species>" and weight "<weight>"
     And I click Add commodity
@@ -25,7 +25,8 @@ Feature: Commodity details
       | code and weight  | 03019985 |           | 1      | Select a species                                                                     |
       | code and species | 03019985 | Rock cook |        | Enter a valid weight in kilograms                                                    |
 
-  # V2 — FISB-75: invalid weights
+
+  # Commodity Details-02 — invalid weights
   Scenario Outline: A weight of <weight> kg cannot be added
     When I add commodity code "03019985", species "Rock cook" and weight "<weight>"
     Then the commodity error summary contains only "Enter a valid weight in kilograms"
@@ -36,7 +37,8 @@ Feature: Commodity details
       | 0      |
       | -2     |
 
-  # V3 — FISB-75: accepted decimal weights
+
+  # Commodity Details-03 — decimal weights appear in the table without rounding or truncation
   Scenario Outline: A weight of <weight> kg can be added
     When I add commodity code "03019985", species "Rock cook" and weight "<weight>"
     Then the commodity table shows:
@@ -49,7 +51,8 @@ Feature: Commodity details
       | 2.123   |
       | 1.23456 |
 
-  # V4 — FISB-75: continue without an added commodity
+
+  # Commodity Details-04 — continue without an added commodity
   Scenario Outline: Continuing with an empty table and <details> is blocked
     When I enter commodity code "<code>", species "<species>" and weight "<weight>"
     And I save and continue
@@ -63,7 +66,8 @@ Feature: Commodity details
       | a partial entry   | 03019985 |           |        | Add or clear selected commodity details before continuing   |
       | an unadded entry  | 03019985 | Rock cook | 1      | Add or clear selected commodity details before continuing   |
 
-  # V5 — FISB-75: continue with an unadded entry
+
+  # Commodity Details-05 — continue with an unadded entry
   Scenario Outline: Continuing with an added row and an unadded entry containing <details> is blocked
     Given I add commodity code "03019985", species "Rock cook" and weight "1"
     When I enter commodity code "<code>", species "<species>" and weight "<weight>"
@@ -82,7 +86,8 @@ Feature: Commodity details
       | code and weight  | 03019985 |                   | 2      |
       | all fields       | 03019985 | Goldsinny-wrasse  | 2      |
 
-  # V6 — FISB-75: species are limited by the full commodity code
+
+  # Commodity Details-06 — changing the code refreshes the species options and blocks the old code's species
   Scenario: Only species for the selected commodity code can be added
     When I select commodity code "03019985"
     Then the species options are "Corkwing wrasse | Goldsinny-wrasse | Rock cook"
@@ -93,7 +98,8 @@ Feature: Commodity details
     And I click Add commodity
     Then commodity code "03021400" with species "Rock cook" is not in the table
 
-  # A1 — FISB-75: add a commodity
+
+  # Commodity Details-07 — add a commodity
   Scenario: Adding a commodity shows its details and clears the entry fields
     When I add commodity code "03019985", species "Rock cook" and weight "1"
     Then the commodity table shows:
@@ -101,7 +107,8 @@ Feature: Commodity details
       | 03019985 | Rock cook | 1      |
     And the commodity entry fields are cleared
 
-  # A2 — FISB-75: continue with an added commodity
+
+  # Commodity Details-08 — continue with an added commodity
   Scenario: Saving one commodity opens review and the saved row is displayed on return
     Given I add commodity code "03019985", species "Rock cook" and weight "1"
     When I save and continue
@@ -111,7 +118,8 @@ Feature: Commodity details
       | code     | species   | weight |
       | 03019985 | Rock cook | 1      |
 
-  # A3 — FISB-76: retain distinct species for the same code
+
+  # Commodity Details-09 — retain distinct species for the same code
   Scenario: Adding two species for the same commodity code keeps separate rows
     When I add commodity code "03019985", species "Rock cook" and weight "1"
     And I add commodity code "03019985", species "Goldsinny-wrasse" and weight "2"
@@ -120,7 +128,8 @@ Feature: Commodity details
       | 03019985 | Rock cook        | 1      |
       | 03019985 | Goldsinny-wrasse | 2      |
 
-  # A4 — FISB-76: retain and display multiple saved commodities
+
+  # Commodity Details-10 — retain and display multiple saved commodities
   Scenario: Multiple commodity codes are displayed after saving and returning from review
     Given I add commodity code "03019985", species "Rock cook" and weight "1"
     And I add commodity code "03021400", species "Atlantic salmon" and weight "2"
@@ -136,7 +145,8 @@ Feature: Commodity details
       | 03019985 | Rock cook       | 1      |
       | 03021400 | Atlantic salmon | 2      |
 
-  # FISB-76: add another commodity to a notification with a saved commodity
+
+  # Commodity Details-11 — add another commodity to a notification with a saved commodity
   Scenario: Adding another commodity after saving retains both rows
     Given I add commodity code "03019985", species "Rock cook" and weight "1"
     When I save and continue
@@ -154,7 +164,8 @@ Feature: Commodity details
       | 03019985 | Rock cook       | 1      |
       | 03021400 | Atlantic salmon | 2      |
 
-  # A5 — FISB-76: remove just the selected commodity
+
+  # Commodity Details-12 — after saving and reopening, only the other species row for the same code remains
   Scenario: Removing a selected row leaves only the other row after saving
     Given I add commodity code "03019985", species "Rock cook" and weight "1"
     And I add commodity code "03019985", species "Goldsinny-wrasse" and weight "2"
@@ -169,7 +180,8 @@ Feature: Commodity details
       | code     | species          | weight |
       | 03019985 | Goldsinny-wrasse | 2      |
 
-  # A6 — FISB-75/FISB-76: removing the only row restores the minimum-one rule
+
+  # Commodity Details-13 — removing the only row restores the minimum-one rule
   Scenario: Removing the only row blocks continuing to review
     Given I add commodity code "03019985", species "Rock cook" and weight "1"
     When I remove commodity code "03019985" with species "Rock cook"
@@ -179,7 +191,8 @@ Feature: Commodity details
     Then I remain on Commodity details
     And the commodity error summary contains only "Add at least one commodity before continuing."
 
-  # FISB-76: display multiple commodities on one page
+
+  # Commodity Details-14 — display multiple commodities on one page
   Scenario: Fifteen different commodities are displayed in one table
     When I add these commodities:
       | code     | species               | weight |
@@ -216,7 +229,8 @@ Feature: Commodity details
       | 03024100 | Atlantic herring      | 14     |
       | 03024200 | European anchovy      | 15     |
 
-  # FISB-76: removing a saved commodity only takes effect when saved
+
+  # Commodity Details-15 — removing a saved commodity only takes effect when saved
   Scenario: A removed commodity reappears after going back without saving
     Given I add commodity code "03019985", species "Rock cook" and weight "1"
     And I add commodity code "03021400", species "Atlantic salmon" and weight "2"
@@ -239,7 +253,8 @@ Feature: Commodity details
       | 03019985 | Rock cook       | 1      |
       | 03021400 | Atlantic salmon | 2      |
 
-  # FISB-76: the same code and species cannot be added twice
+
+  # Commodity Details-16 — the same code and species cannot be added twice
   Scenario: Adding the same commodity code and species again leaves the original row unchanged
     Given I add commodity code "03019985", species "Rock cook" and weight "1"
     When I add commodity code "03019985", species "Rock cook" and weight "9"
