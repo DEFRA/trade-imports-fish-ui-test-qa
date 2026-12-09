@@ -39,7 +39,9 @@ Feature: Commodity details
   # V3 — FISB-75: accepted decimal weights
   Scenario Outline: A weight of <weight> kg can be added
     When I add commodity code "03019985", species "Rock cook" and weight "<weight>"
-    Then the commodity row count is 1
+    Then the commodity table shows:
+      | code     | species   | weight   |
+      | 03019985 | Rock cook | <weight> |
     And the commodity entry fields are cleared
 
     Examples:
