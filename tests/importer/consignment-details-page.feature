@@ -12,16 +12,14 @@ Feature: Consignment details page - arrival and additional details
 
   # --- Page content ---
 
-  # Consignment Details-01 — saving transport details opens the page with the Consignment details heading
-  Scenario: The page asks for the port of entry, arrival date and arrival time
+  Scenario: Consignment Details-01: The page asks for the port of entry, arrival date and arrival time
     Then I am on the consignment details page
     And the page heading is "Consignment details"
 
 
   # --- All arrival details missing ---
 
-  # Consignment Details-02 — a blank form shows port, date and time errors plus a link to the missing country field
-  Scenario: Saving without any arrival details shows an error for each field
+  Scenario: Consignment Details-02: Saving without any arrival details shows an error for each field
     When I save and continue
     Then I am on the consignment details page
     And the error summary says "Select a port of entry from the list"
@@ -33,14 +31,13 @@ Feature: Consignment details page - arrival and additional details
 
   # --- Port of entry ---
 
-  # Consignment Details-03 — show the current port options
+  # Show the current port options
   # This is the list at the time of writing, not a rule. It comes from MDM and will be narrowed later
-  Scenario: The port of entry list shows the current ports
+  Scenario: Consignment Details-03: The port of entry list shows the current ports
     Then the port of entry options are "Dover, Felixstowe, Grimsby, Hull, Immingham, Liverpool, Portsmouth, Tilbury"
 
 
-  # Consignment Details-04 — show both summary and field errors when only the port is missing
-  Scenario: Saving without a port of entry shows an error
+  Scenario: Consignment Details-04: Saving without a port of entry shows an error
     When I enter the arrival date of "tomorrow"
     And I enter the arrival time hour "09" minute "30"
     And I select "France" as the country of export
@@ -52,8 +49,7 @@ Feature: Consignment details page - arrival and additional details
 
   # --- Arrival date ---
 
-  # Consignment Details-05 — show both summary and field errors when only the date is missing
-  Scenario: Saving without an arrival date shows an error
+  Scenario: Consignment Details-05: Saving without an arrival date shows an error
     When I select the port of entry "Dover"
     And I enter the arrival time hour "09" minute "30"
     And I select "France" as the country of export
@@ -63,9 +59,9 @@ Feature: Consignment details page - arrival and additional details
     And the field error says "Enter the expected date of arrival"
 
 
-  # Consignment Details-06 — reject incomplete, malformed or impossible arrival dates
+  # Reject incomplete, malformed or impossible arrival dates
   # A real date has a real day and month, a 4-digit year and all three parts
-  Scenario Outline: An invalid arrival date shows an error
+  Scenario Outline: Consignment Details-06: An invalid arrival date shows an error
     When I select the port of entry "Dover"
     And I enter the arrival date day "<day>" month "<month>" year "<year>"
     And I enter the arrival time hour "09" minute "30"
@@ -89,8 +85,7 @@ Feature: Consignment details page - arrival and additional details
       | 5   |       |      | The expected date of arrival must include a month and year |
 
 
-  # Consignment Details-07 — reject a past arrival date
-  Scenario: An arrival date in the past is rejected
+  Scenario: Consignment Details-07: An arrival date in the past is rejected
     When I select the port of entry "Dover"
     And I enter the arrival date of "yesterday"
     And I enter the arrival time hour "09" minute "30"
@@ -100,8 +95,7 @@ Feature: Consignment details page - arrival and additional details
     And the error summary says "The expected date and time of arrival must be at least 2 hours in the future"
 
 
-  # Consignment Details-08 — an arrival one day before the one-year limit can continue to Commodity details
-  Scenario: An arrival just inside the one-year limit is accepted
+  Scenario: Consignment Details-08: An arrival just inside the one-year limit is accepted
     When I select the port of entry "Dover"
     And I enter the arrival date of "the day before the one-year arrival limit"
     And I enter the arrival time hour "12" minute "00"
@@ -110,8 +104,7 @@ Feature: Consignment details page - arrival and additional details
     Then I am redirected to commodity details
 
 
-  # Consignment Details-09 — an arrival one day past the one-year limit shows the maximum-date error
-  Scenario: An arrival beyond the one-year limit is rejected
+  Scenario: Consignment Details-09: An arrival beyond the one-year limit is rejected
     When I select the port of entry "Dover"
     And I enter the arrival date of "the day after the one-year arrival limit"
     And I enter the arrival time hour "12" minute "00"
@@ -123,14 +116,13 @@ Feature: Consignment details page - arrival and additional details
 
   # --- Arrival time ---
 
-  # Consignment Details-10 — show a 24-hour arrival time example
+  # Show a 24-hour arrival time example
   # The hint tells the user to use the 24-hour clock
-  Scenario: The arrival time hint gives a 24-hour clock example
+  Scenario: Consignment Details-10: The arrival time hint gives a 24-hour clock example
     Then the arrival time hint says "For example, 09:30 or 14:30"
 
 
-  # Consignment Details-11 — show both summary and field errors when only the time is missing
-  Scenario: Saving without an arrival time shows an error
+  Scenario: Consignment Details-11: Saving without an arrival time shows an error
     When I select the port of entry "Dover"
     And I enter the arrival date of "tomorrow"
     And I select "France" as the country of export
@@ -140,9 +132,9 @@ Feature: Consignment details page - arrival and additional details
     And the field error says "Enter the expected time of arrival"
 
 
-  # Consignment Details-12 — reject incomplete or out-of-range arrival times
+  # Reject incomplete or out-of-range arrival times
   # The hour must be 0 to 23 and the minute 0 to 59, with both parts entered
-  Scenario Outline: An invalid arrival time shows an error
+  Scenario Outline: Consignment Details-12: An invalid arrival time shows an error
     When I select the port of entry "Dover"
     And I enter the arrival date of "tomorrow"
     And I enter the arrival time hour "<hour>" minute "<minute>"
@@ -161,9 +153,9 @@ Feature: Consignment details page - arrival and additional details
       | 09   |        | The expected time of arrival must include a minute                |
 
 
-  # Consignment Details-13 — entering midnight today shows the two-hour minimum notice error
+  # Entering midnight today shows the two-hour minimum notice error
   # Today at 00:00 is always in the past, whatever time the test runs, so it never depends on the clock
-  Scenario: An arrival time earlier today is rejected
+  Scenario: Consignment Details-13: An arrival time earlier today is rejected
     When I select the port of entry "Dover"
     And I enter the arrival date of "today"
     And I enter the arrival time hour "00" minute "00"
@@ -173,10 +165,10 @@ Feature: Consignment details page - arrival and additional details
     And the error summary says "The expected date and time of arrival must be at least 2 hours in the future"
 
 
-  # Consignment Details-14 — an arrival 119 minutes ahead shows the minimum notice error and blocks continuing
+  # An arrival 119 minutes ahead shows the minimum notice error and blocks continuing
   # The service needs more than 2 hours' notice. Seconds are dropped when a time is typed, so 119 minutes
   # is always under the cutoff and 180 minutes always over it, whatever second the test runs
-  Scenario: An arrival just under 2 hours from now is rejected
+  Scenario: Consignment Details-14: An arrival just under 2 hours from now is rejected
     When I select the port of entry "Dover"
     And I enter an arrival date and time 119 minutes from now
     And I select "France" as the country of export
@@ -185,8 +177,7 @@ Feature: Consignment details page - arrival and additional details
     And the error summary says "The expected date and time of arrival must be at least 2 hours in the future"
 
 
-  # Consignment Details-15 — an arrival three hours ahead can continue to Commodity details
-  Scenario: An arrival more than 2 hours from now is accepted
+  Scenario: Consignment Details-15: An arrival more than 2 hours from now is accepted
     When I select the port of entry "Dover"
     And I enter an arrival date and time 180 minutes from now
     And I select "France" as the country of export
@@ -194,8 +185,7 @@ Feature: Consignment details page - arrival and additional details
     Then I am redirected to commodity details
 
 
-  # Consignment Details-16 — an arrival three hours from now is accepted with today's date
-  Scenario: Today is accepted with a time more than 2 hours ahead
+  Scenario: Consignment Details-16: Today is accepted with a time more than 2 hours ahead
     When I select the port of entry "Dover"
     And I enter today as the arrival date with a time 3 hours from now
     And I select "France" as the country of export
@@ -203,9 +193,9 @@ Feature: Consignment details page - arrival and additional details
     Then I am redirected to commodity details
 
 
-  # Consignment Details-17 — accept both the first (00:00) and last (23:59) minute of the day
+  # Accept both the first (00:00) and last (23:59) minute of the day
   # The day after tomorrow keeps both times outside the two-hour notice window, even late in the evening
-  Scenario Outline: Arrival times across the 24-hour clock are accepted
+  Scenario Outline: Consignment Details-17: Arrival times across the 24-hour clock are accepted
     When I select the port of entry "Dover"
     And I enter the arrival date of "the day after tomorrow"
     And I enter the arrival time hour "<hour>" minute "<minute>"
@@ -221,8 +211,7 @@ Feature: Consignment details page - arrival and additional details
 
   # --- UK clock changes ---
 
-  # Consignment Details-18 — 01:30 on the spring clock change shows the clock-change error and blocks continuing
-  Scenario: A nonexistent arrival time is rejected when the UK clocks go forward
+  Scenario: Consignment Details-18: A nonexistent arrival time is rejected when the UK clocks go forward
     When I select the port of entry "Portsmouth"
     And I enter the arrival date of "the next UK spring clock change"
     And I enter the arrival time hour "01" minute "30"
@@ -234,8 +223,7 @@ Feature: Consignment details page - arrival and additional details
     # TODO: Verify the rejected arrival does not update the stored draft.
 
 
-  # Consignment Details-19 — 01:30 on the autumn clock change is accepted and still displays as 01:30 when reopened
-  Scenario: A repeated arrival time is accepted when the UK clocks go back
+  Scenario: Consignment Details-19: A repeated arrival time is accepted when the UK clocks go back
     When I select the port of entry "Portsmouth"
     And I enter the arrival date of "the next UK autumn clock change"
     And I enter the arrival time hour "01" minute "30"
@@ -250,9 +238,9 @@ Feature: Consignment details page - arrival and additional details
 
   # --- Saving and amending ---
 
-  # Consignment Details-20 — after saving, the port, date and time are still shown when the draft is reopened
+  # After saving, the port, date and time are still shown when the draft is reopened
   # Reopening the page goes straight to the saved draft, which shows what was saved
-  Scenario: Valid arrival details are saved and the user moves on
+  Scenario: Consignment Details-20: Valid arrival details are saved and the user moves on
     When I select the port of entry "Felixstowe"
     And I enter the arrival date of "tomorrow"
     And I enter the arrival time hour "14" minute "30"
@@ -265,8 +253,7 @@ Feature: Consignment details page - arrival and additional details
     And the arrival time is hour "14" minute "30"
 
 
-  # Consignment Details-21 — single-digit date inputs are accepted and a time entered as 1:1 displays as 01:01 when reopened
-  Scenario: Single-digit arrival date and time inputs are accepted and saved
+  Scenario: Consignment Details-21: Single-digit arrival date and time inputs are accepted and saved
     When I select the port of entry "Dover"
     And I enter the arrival date of "the next arrival date with a single-digit day and month"
     And I enter the arrival time hour "1" minute "1"
@@ -278,8 +265,7 @@ Feature: Consignment details page - arrival and additional details
     And the arrival time is hour "01" minute "01"
 
 
-  # Consignment Details-22 — reopening the draft again shows the updated port and time and the original date
-  Scenario: Arrival details can be changed and saved again before submission
+  Scenario: Consignment Details-22: Arrival details can be changed and saved again before submission
     Given I select the port of entry "Dover"
     And I enter the arrival date of "tomorrow"
     And I enter the arrival time hour "09" minute "30"
@@ -298,16 +284,14 @@ Feature: Consignment details page - arrival and additional details
 
   # --- Country of export and CHED reference ---
 
-  # Consignment Details-23 — with valid arrival details, a missing country blocks continuing and links to the country field
-  Scenario: Saving without a country of export blocks progress
+  Scenario: Consignment Details-23: Saving without a country of export blocks progress
     Given I have entered valid arrival details
     When I save and continue
     Then I am on the consignment details page
     And the "country-of-export" error links to the field and says "Select a country of export from the list"
 
 
-  # Consignment Details-24 — selecting France hides the CHED field, and it stays hidden when the draft is reopened
-  Scenario: France is saved without a CHED reference
+  Scenario: Consignment Details-24: France is saved without a CHED reference
     Given I have entered valid arrival details
     When I select "France" as the country of export
     Then the CHED reference field is hidden
@@ -318,8 +302,7 @@ Feature: Consignment details page - arrival and additional details
     And the CHED reference field is hidden
 
 
-  # Consignment Details-25 — Japan shows keyboard-accessible CHED guidance and a field-linked error if the reference is blank
-  Scenario: Japan shows CHED guidance and cannot be saved without a reference
+  Scenario: Consignment Details-25: Japan shows CHED guidance and cannot be saved without a reference
     Given I have entered valid arrival details
     When I select "Japan" as the country of export
     Then the CHED reference field contains ""
@@ -329,8 +312,7 @@ Feature: Consignment details page - arrival and additional details
     And the "ched-reference" error links to the field and says "Enter a CHED reference"
 
 
-  # Consignment Details-26 — reopen the saved draft and verify Japan and its CHED-P
-  Scenario: Japan and a valid CHED-P are shown again after saving
+  Scenario: Consignment Details-26: Japan and a valid CHED-P are shown again after saving
     Given I have entered valid arrival details
     When I select "Japan" as the country of export
     And I enter the CHED reference "CHEDP.GB.2026.1234567"
@@ -341,8 +323,7 @@ Feature: Consignment details page - arrival and additional details
     And the CHED reference field contains "CHEDP.GB.2026.1234567"
 
 
-  # Consignment Details-27 — malformed references, the wrong CHED type or the wrong country prefix show a format error
-  Scenario Outline: An invalid CHED reference blocks progress
+  Scenario Outline: Consignment Details-27: An invalid CHED reference blocks progress
     Given I have entered valid arrival details
     When I select "Japan" as the country of export
     And I enter the CHED reference "<reference>"
@@ -358,8 +339,7 @@ Feature: Consignment details page - arrival and additional details
       | CHEDP.FR.2026.1234567 |
 
 
-  # Consignment Details-28 — switching back to Japan restores its CHED after an unsaved country change
-  Scenario: Returning to Japan without saving Germany restores the saved CHED reference
+  Scenario: Consignment Details-28: Returning to Japan without saving Germany restores the saved CHED reference
     Given I have entered valid arrival details
     When I select "Japan" as the country of export
     And I enter the CHED reference "CHEDP.GB.2026.1234567"

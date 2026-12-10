@@ -927,3 +927,153 @@ test('Update Notifications-45: rejects duplicate species codes that differ only 
     'Duplicate species code for commodity'
   )
 })
+
+// POST a vessel draft (201).
+// For each weight, PATCH one Atlantic salmon entry with that weight and total (200).
+// GET the draft and verify the weight and total are saved exactly as sent.
+// The weights cover the smallest value, the 3 decimal place limit and the 10,000 kg ceiling used in the UI tests.
+test('Update Notifications-46: saves species weights with up to 3 decimal places exactly as sent', async ({
+  request
+}) => {
+  const id = await createDraft(request)
+  const [species] = atlanticSalmon.species
+
+  for (const netWeightKg of [0.001, 1.123, 9999.999, 10000]) {
+    await test.step(`save weight ${netWeightKg}`, async () => {
+      await saveCommodities(request, id, [
+        {
+          ...atlanticSalmon,
+          species: [{ ...species, netWeightKg }],
+          totalNetWeightKg: netWeightKg
+        }
+      ])
+    })
+  }
+})
+
+// POST a vessel draft (201).
+// PATCH two species under one code with weights of 0.1 kg and 0.2 kg and a 0.3 kg total (200).
+// These weights do not add up exactly in floating point arithmetic (0.1 + 0.2 = 0.30000000000000004).
+// GET the draft and verify the weights and the 0.3 kg total are saved exactly as sent.
+test('Update Notifications-47: accepts a total that matches decimal species weights which do not add up exactly in floating point', async ({
+  request
+}) => {
+  const id = await createDraft(request)
+
+  await saveCommodities(request, id, [
+    {
+      commodityCode: '03024400',
+      description:
+        'Fresh or chilled mackerel "Scomber scombrus, Scomber australasicus, Scomber japonicus"',
+      species: [
+        {
+          speciesCode: 'MAC',
+          commonName: 'Atlantic mackerel',
+          scientificName: 'Scomber scombrus',
+          netWeightKg: 0.1
+        },
+        {
+          speciesCode: 'MAS',
+          commonName: 'Pacific chub mackerel',
+          scientificName: 'Scomber japonicus',
+          netWeightKg: 0.2
+        }
+      ],
+      totalNetWeightKg: 0.3
+    }
+  ])
+})
+
+// POST a vessel draft (201).
+// PATCH two species under one code with weights of 0.1 kg and 0.2 kg and a 0.4 kg total.
+// Expect 400 with a total-weight error, because 0.1 + 0.2 is 0.3 kg.
+// GET the draft to confirm nothing was saved.
+test('Update Notifications-48: rejects a total that differs from the sum of decimal species weights', async ({
+  request
+}) => {
+  const id = await createDraft(request)
+  const before = await getSavedDraft(request, id)
+
+  await expectCommodityRejection(
+    request,
+    before,
+    [
+      {
+        commodityCode: '03024400',
+        species: [
+          { speciesCode: 'MAC', netWeightKg: 0.1 },
+          { speciesCode: 'MAS', netWeightKg: 0.2 }
+        ],
+        totalNetWeightKg: 0.4
+      }
+    ],
+    'notification.commodities[0].totalNetWeightKg'
+  )
+})
+
+// POST a vessel draft (201).
+// PATCH Atlantic salmon at 456 kg (200).
+// GET the saved draft as a snapshot to compare against.
+// PATCH the species weight with null, true or false, one request per value.
+// Expect 400 each time. The total matches the coerced weight, so only the weight type can cause rejection.
+// GET after each rejected request to confirm nothing changed.
+test('Update Notifications-49: rejects null and boolean species weights', async ({
+  request
+}) => {
+  const id = await createDraft(request)
+  const before = await saveCommodities(request, id, [atlanticSalmon])
+  const [species] = atlanticSalmon.species
+
+  for (const netWeightKg of [null, true, false]) {
+    await test.step(`send weight ${JSON.stringify(netWeightKg)}`, async () => {
+      await expectCommodityRejection(request, before, [
+        {
+          ...atlanticSalmon,
+          species: [{ ...species, netWeightKg }],
+          totalNetWeightKg: netWeightKg === true ? 1 : 0
+        }
+      ])
+    })
+  }
+})
+
+// POST a vessel draft (201).
+// PATCH Atlantic salmon at 456 kg (200).
+// GET the saved draft as a snapshot to compare against.
+// PATCH the total weight with 0, -456 or the string "456", one request per value.
+// Expect 400 each time.
+// GET after each rejected request to confirm nothing changed.
+test('Update Notifications-50: rejects zero, negative and string total weights', async ({
+  request
+}) => {
+  const id = await createDraft(request)
+  const before = await saveCommodities(request, id, [atlanticSalmon])
+
+  for (const totalNetWeightKg of [0, -456, '456']) {
+    await test.step(`send total ${JSON.stringify(totalNetWeightKg)}`, async () => {
+      await expectCommodityRejection(request, before, [
+        { ...atlanticSalmon, totalNetWeightKg }
+      ])
+    })
+  }
+})
+
+// The backend only checks that a weight is above 0 and finite. The importer UI and its server
+// enforce the 3 decimal place limit, so nothing with more places reaches the backend through the service.
+// POST a vessel draft (201).
+// PATCH one Atlantic salmon entry with a weight and total of 1.23456 kg, called directly (200).
+// GET the draft and verify 1.23456 is saved exactly as sent, not rounded.
+test('Update Notifications-51: saves a weight with more than 3 decimal places exactly as sent when the API is called directly', async ({
+  request
+}) => {
+  const id = await createDraft(request)
+  const [species] = atlanticSalmon.species
+
+  await saveCommodities(request, id, [
+    {
+      ...atlanticSalmon,
+      species: [{ ...species, netWeightKg: 1.23456 }],
+      totalNetWeightKg: 1.23456
+    }
+  ])
+})
