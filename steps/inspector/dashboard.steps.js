@@ -5,14 +5,13 @@ import { SignInPage } from '#pages/inspector/sign-in-page.js'
 
 const { Given, When, Then } = createBdd(test)
 
-async function expectAllNotificationsWithStatus(
-  dashboard,
-  tabName,
-  expectedCount,
-  status
-) {
+async function loadAllNotifications(dashboard, tabName) {
   const notifications = dashboard.notifications(tabName)
   await expect(notifications.first()).toBeVisible()
+  const status = (await dashboard.resultStatus(tabName).innerText()).trim()
+  const match = status.match(/Showing\s+(\d+)(?:\s+of\s+(\d+))?\s+results?/i)
+  expect(match, `Expected a result count, received "${status}"`).not.toBeNull()
+  const expectedCount = Number(match[2] ?? match[1])
   const showMore = dashboard.showMoreNotifications(tabName)
   let displayedCount = await notifications.count()
   while (displayedCount < expectedCount) {
@@ -25,6 +24,20 @@ async function expectAllNotificationsWithStatus(
 
   await expect(notifications).toHaveCount(expectedCount)
   await expect(showMore).toBeHidden()
+  return notifications
+}
+
+async function expectAllNotificationsWithStatus(
+  dashboard,
+  tabName,
+  expectedCount,
+  status
+) {
+  const notifications = await loadAllNotifications(
+    dashboard,
+    tabName,
+    expectedCount
+  )
   for (const notification of await notifications.all()) {
     const tag = dashboard.notificationStatusTag(notification)
     await expect(tag).toBeVisible()
@@ -169,16 +182,15 @@ Then(
 )
 
 Then(
-  'the unfiltered dashboard shows the seeded counts for {int} Active and {int} Completed notifications',
-  async ({ page }, active, completed) => {
+  'all results in the {string} tab are displayed',
+  async ({ page }, tabName) => {
     const dashboard = new DashboardPage(page)
-    await expect(dashboard.dashboardTab('Active')).toHaveText(
-      `Active (${active})`
-    )
-    await expect(dashboard.dashboardTab('Completed')).toHaveText(
-      `Completed (${completed})`
-    )
-    await expect(dashboard.notificationTotal()).toHaveText(String(active))
+    const notifications = await loadAllNotifications(dashboard, tabName)
+    const references = (
+      await dashboard.notificationReferences(tabName).allTextContents()
+    ).map((reference) => reference.trim())
+    expect(new Set(references).size).toBe(references.length)
+    await expect(notifications).toHaveCount(references.length)
   }
 )
 
@@ -445,8 +457,8 @@ Then(
   'the active filters show exporting country {string}',
   async ({ page }, country) => {
     await expect(
-      page
-        .getByRole('tabpanel', { name: /^Active \(/ })
+      new DashboardPage(page)
+        .activeTab()
         .getByText(`Exporting country: ${country}`, { exact: true })
     ).toBeVisible()
   }

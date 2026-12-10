@@ -38,7 +38,7 @@ export class DashboardPage extends BasePage {
   }
 
   async filterByExportingCountry(country) {
-    await this.page
+    await this.activeTab()
       .getByRole('combobox', { name: 'Exporting country', exact: true })
       .selectOption({ label: country })
   }
@@ -52,7 +52,7 @@ export class DashboardPage extends BasePage {
   }
 
   tabPanel(tabName) {
-    return this.page.getByRole('tabpanel', { name: `${tabName} (` })
+    return this.page.locator(`#${tabName.toLowerCase()}`)
   }
 
   activeTab() {
@@ -107,6 +107,24 @@ export class DashboardPage extends BasePage {
     return this.tabPanel(tabName).locator('.inspection-dashboard__stacked-row')
   }
 
+  notification(tabName, reference) {
+    return this.notifications(tabName).filter({
+      has: this.page.getByRole('link', { name: reference, exact: true })
+    })
+  }
+
+  groupedRows(tabName) {
+    return this.tabPanel(tabName).locator(
+      'tbody .inspection-dashboard__group-heading, tbody .inspection-dashboard__stacked-row'
+    )
+  }
+
+  groupHeadings(tabName) {
+    return this.tabPanel(tabName).locator(
+      '.inspection-dashboard__group-heading'
+    )
+  }
+
   showMoreNotifications(tabName) {
     return this.tabPanel(tabName).getByRole('link', {
       name: 'Show more',
@@ -114,19 +132,40 @@ export class DashboardPage extends BasePage {
     })
   }
 
+  goodsSummary(notification) {
+    return notification.locator('.inspection-dashboard__goods-summary')
+  }
+
+  visibleGoodsLines(notification) {
+    return notification.locator(
+      '.inspection-dashboard__goods-table tbody:not([hidden]) tr'
+    )
+  }
+
+  goodsToggle(notification) {
+    return notification.getByRole('button', {
+      name: /Show more|Show less/,
+      exact: true
+    })
+  }
+
+  reviewTags(notification) {
+    return notification.locator('.inspection-dashboard__risk-tag')
+  }
+
   notificationStatusTag(notification) {
     return this.statusIn(notification).locator('.govuk-tag')
   }
 
-  async applyFilters() {
-    await this.page.getByRole('button', { name: 'Apply', exact: true }).click()
+  async applyFilters(tabName = 'Active') {
+    await this.tabPanel(tabName)
+      .getByRole('button', { name: 'Apply', exact: true })
+      .click()
   }
 
   async search(tabName, text) {
     await this.searchbox(tabName).fill(text)
-    await this.tabPanel(tabName)
-      .getByRole('button', { name: 'Apply', exact: true })
-      .click()
+    await this.applyFilters(tabName)
   }
 
   async filterByStatus(tabName, status) {
@@ -138,12 +177,16 @@ export class DashboardPage extends BasePage {
   }
 
   async sortBy(tabName, sortBy, direction) {
+    await this.selectSort(tabName, sortBy, direction)
+    await this.applyFilters(tabName)
+  }
+
+  async selectSort(tabName, sortBy, direction) {
     const tabPanel = this.tabPanel(tabName)
     await tabPanel.getByLabel('Sort by').selectOption({ label: sortBy })
     await tabPanel
       .getByLabel('Sort direction')
       .selectOption({ label: direction })
-    await tabPanel.getByRole('button', { name: 'Apply', exact: true }).click()
   }
 
   results(tabName) {

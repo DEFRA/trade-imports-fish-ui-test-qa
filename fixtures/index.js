@@ -10,6 +10,10 @@ import {
  * folder under tests/ (tests/importer/ or tests/inspector/).
  */
 export const test = base.extend({
+  javaScriptEnabled: async ({ javaScriptEnabled, $tags }, use) => {
+    await use(javaScriptEnabled && !$tags.includes('@no-js'))
+  },
+
   baseURL: async ({}, use, testInfo) => {
     const domain = domainFromSpecPath(testInfo.file, testInfo.project.testDir)
     await use(baseUrlForDomain(domain))
