@@ -1,7 +1,12 @@
 @inspector
 Feature: Inspector home page
 
-  # Only the URL is checked until the inspector service has content to assert on
-  Scenario: Inspector home page opens
-    Given I am on the inspector home page
-    Then the inspector home page URL is shown
+  Scenario Outline: Inspector home page opens after signing in
+    Given I am signed in to the inspector service as "<user>"
+    When I am on the inspector home page
+    Then I am redirected to the inspector dashboard
+
+    Examples:
+      | user                  |
+      | Aren Valtoris-Okafor  |
+      | Sefa Quillan-Mirabeau |
