@@ -30,13 +30,13 @@ Feature: Review extracted information
       | 03019985 | Rock cook        | 1      |
       | 03019985 | Goldsinny-wrasse | 3      |
 
-  Scenario: Review Extracted Information-03: The review page shows a weight with five decimal places exactly as saved
-    Given I add commodity code "03019985", species "Rock cook" and weight "1.23456"
+  Scenario: Review Extracted Information-03: The review page shows a weight with three decimal places exactly as saved
+    Given I add commodity code "03019985", species "Rock cook" and weight "1.123"
     When I save and continue
     Then I am taken to review extracted information
     And the review commodity table shows:
-      | code     | species   | weight  |
-      | 03019985 | Rock cook | 1.23456 |
+      | code     | species   | weight |
+      | 03019985 | Rock cook | 1.123  |
 
   Scenario: Review Extracted Information-04: Selecting Change opens Commodity details
     Given I add commodity code "03019985", species "Rock cook" and weight "1"

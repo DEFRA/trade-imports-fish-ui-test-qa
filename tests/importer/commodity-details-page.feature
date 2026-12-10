@@ -27,26 +27,29 @@ Feature: Commodity details
 
   Scenario Outline: Commodity Details-02: A weight of <weight> kg cannot be added
     When I add commodity code "03019985", species "Rock cook" and weight "<weight>"
-    Then the commodity error summary contains only "Enter a valid weight in kilograms"
+    Then the commodity error summary contains only "<error>"
     And the commodity row count is 0
 
     Examples:
-      | weight |
-      | 0      |
-      | -2     |
+      | weight | error                                             |
+      | 0      | Enter a valid weight in kilograms                 |
+      | -2     | Enter a valid weight in kilograms                 |
+      | 1.1234 | Enter a weight with no more than 3 decimal places |
 
 
+  # Trailing zeros are dropped when the weight is saved, so 1.100 is shown as 1.1
   Scenario Outline: Commodity Details-03: A weight of <weight> kg can be added
     When I add commodity code "03019985", species "Rock cook" and weight "<weight>"
     Then the commodity table shows:
-      | code     | species   | weight   |
-      | 03019985 | Rock cook | <weight> |
+      | code     | species   | weight  |
+      | 03019985 | Rock cook | <shown> |
     And the commodity entry fields are cleared
 
     Examples:
-      | weight  |
-      | 2.123   |
-      | 1.23456 |
+      | weight | shown |
+      | 2.123  | 2.123 |
+      | 1.123  | 1.123 |
+      | 1.100  | 1.1   |
 
 
   Scenario Outline: Commodity Details-04: Continuing with an empty table and <details> is blocked
@@ -181,39 +184,39 @@ Feature: Commodity details
 
   Scenario: Commodity Details-14: Fifteen different commodities are displayed in one table
     When I add these commodities:
-      | code     | species               | weight |
-      | 03019985 | Rock cook             | 1      |
-      | 03021180 | Sea trout             | 2      |
-      | 03021400 | Atlantic salmon       | 3      |
-      | 03022110 | Greenland halibut     | 4      |
-      | 03022130 | Atlantic halibut      | 5      |
-      | 03022200 | European plaice       | 6      |
-      | 03022300 | Common sole           | 7      |
-      | 03022400 | Turbot                | 8      |
-      | 03022910 | Four-spot megrim      | 9      |
-      | 03022980 | Brill                 | 10     |
-      | 03023190 | Albacore              | 11     |
-      | 03023410 | Bigeye tuna           | 12     |
-      | 03023519 | Atlantic bluefin tuna | 13     |
-      | 03024100 | Atlantic herring      | 14     |
-      | 03024200 | European anchovy      | 15     |
+      | code     | species               | weight   |
+      | 03019985 | Rock cook             | 0.5      |
+      | 03021180 | Sea trout             | 0.001    |
+      | 03021400 | Atlantic salmon       | 0.75     |
+      | 03022110 | Greenland halibut     | 1.5      |
+      | 03022130 | Atlantic halibut      | 10       |
+      | 03022200 | European plaice       | 25       |
+      | 03022300 | Common sole           | 100      |
+      | 03022400 | Turbot                | 250      |
+      | 03022910 | Four-spot megrim      | 1000     |
+      | 03022980 | Brill                 | 2500     |
+      | 03023190 | Albacore              | 5000     |
+      | 03023410 | Bigeye tuna           | 9999.999 |
+      | 03023519 | Atlantic bluefin tuna | 10000    |
+      | 03024100 | Atlantic herring      | 12.345   |
+      | 03024200 | European anchovy      | 0.1      |
     Then the commodity table shows:
-      | code     | species               | weight |
-      | 03019985 | Rock cook             | 1      |
-      | 03021180 | Sea trout             | 2      |
-      | 03021400 | Atlantic salmon       | 3      |
-      | 03022110 | Greenland halibut     | 4      |
-      | 03022130 | Atlantic halibut      | 5      |
-      | 03022200 | European plaice       | 6      |
-      | 03022300 | Common sole           | 7      |
-      | 03022400 | Turbot                | 8      |
-      | 03022910 | Four-spot megrim      | 9      |
-      | 03022980 | Brill                 | 10     |
-      | 03023190 | Albacore              | 11     |
-      | 03023410 | Bigeye tuna           | 12     |
-      | 03023519 | Atlantic bluefin tuna | 13     |
-      | 03024100 | Atlantic herring      | 14     |
-      | 03024200 | European anchovy      | 15     |
+      | code     | species               | weight   |
+      | 03019985 | Rock cook             | 0.5      |
+      | 03021180 | Sea trout             | 0.001    |
+      | 03021400 | Atlantic salmon       | 0.75     |
+      | 03022110 | Greenland halibut     | 1.5      |
+      | 03022130 | Atlantic halibut      | 10       |
+      | 03022200 | European plaice       | 25       |
+      | 03022300 | Common sole           | 100      |
+      | 03022400 | Turbot                | 250      |
+      | 03022910 | Four-spot megrim      | 1000     |
+      | 03022980 | Brill                 | 2500     |
+      | 03023190 | Albacore              | 5000     |
+      | 03023410 | Bigeye tuna           | 9999.999 |
+      | 03023519 | Atlantic bluefin tuna | 10000    |
+      | 03024100 | Atlantic herring      | 12.345   |
+      | 03024200 | European anchovy      | 0.1      |
 
 
   Scenario: Commodity Details-15: A removed commodity reappears after going back without saving
@@ -242,6 +245,8 @@ Feature: Commodity details
   Scenario: Commodity Details-16: Adding the same commodity code and species again leaves the original row unchanged
     Given I add commodity code "03019985", species "Rock cook" and weight "1"
     When I add commodity code "03019985", species "Rock cook" and weight "9"
-    Then the commodity table shows:
+    Then the commodity error summary contains only "This commodity and species have already been added"
+    And the commodity row count is 1
+    And the commodity table shows:
       | code     | species   | weight |
       | 03019985 | Rock cook | 1      |
