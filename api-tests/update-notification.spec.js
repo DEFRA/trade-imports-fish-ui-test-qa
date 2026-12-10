@@ -1015,7 +1015,7 @@ test('Update Notifications-48: rejects a total that differs from the sum of deci
 // PATCH Atlantic salmon at 456 kg (200).
 // GET the saved draft as a snapshot to compare against.
 // PATCH the species weight with null, true or false, one request per value.
-// Expect 400 each time, with a species-weight field error where the backend gives one.
+// Expect 400 each time. The total matches the coerced weight, so only the weight type can cause rejection.
 // GET after each rejected request to confirm nothing changed.
 test('Update Notifications-49: rejects null and boolean species weights', async ({
   request
@@ -1029,7 +1029,8 @@ test('Update Notifications-49: rejects null and boolean species weights', async 
       await expectCommodityRejection(request, before, [
         {
           ...atlanticSalmon,
-          species: [{ ...species, netWeightKg }]
+          species: [{ ...species, netWeightKg }],
+          totalNetWeightKg: netWeightKg === true ? 1 : 0
         }
       ])
     })
