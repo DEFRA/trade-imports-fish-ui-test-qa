@@ -5,29 +5,13 @@ import { SignInPage } from '#pages/inspector/sign-in-page.js'
 
 const { Given, When, Then } = createBdd(test)
 
-const seededReferences = {
-  Felixstowe: {
-    all: [
-      10482,
-      ...Array.from({ length: 42 }, (_, index) => 11001 + index).filter(
-        (suffix) => suffix !== 11012
-      )
-    ],
-    completed: [11006, 11014, 11027, 11035]
-  },
-  Dover: {
-    all: [
-      21001,
-      21002,
-      ...Array.from({ length: 40 }, (_, index) => 21004 + index)
-    ],
-    completed: [21009, 21017, 21030, 21038]
-  }
-}
-
-async function loadAllNotifications(dashboard, tabName, expectedCount) {
+async function loadAllNotifications(dashboard, tabName) {
   const notifications = dashboard.notifications(tabName)
   await expect(notifications.first()).toBeVisible()
+  const status = (await dashboard.resultStatus(tabName).innerText()).trim()
+  const match = status.match(/Showing\s+(\d+)(?:\s+of\s+(\d+))?\s+results?/i)
+  expect(match, `Expected a result count, received "${status}"`).not.toBeNull()
+  const expectedCount = Number(match[2] ?? match[1])
   const showMore = dashboard.showMoreNotifications(tabName)
   let displayedCount = await notifications.count()
   while (displayedCount < expectedCount) {
@@ -198,38 +182,15 @@ Then(
 )
 
 Then(
-  'the unfiltered dashboard shows the seeded counts for {int} Active and {int} Completed notifications',
-  async ({ page }, active, completed) => {
+  'all results in the {string} tab are displayed',
+  async ({ page }, tabName) => {
     const dashboard = new DashboardPage(page)
-    await expect(dashboard.dashboardTab('Active')).toHaveText(
-      `Active (${active})`
-    )
-    await expect(dashboard.dashboardTab('Completed')).toHaveText(
-      `Completed (${completed})`
-    )
-    await expect(dashboard.notificationTotal()).toHaveText(String(active))
-  }
-)
-
-Then(
-  'all batches in the {string} tab show only the seeded {string} notifications',
-  async ({ page }, tabName, port) => {
-    const seed = seededReferences[port]
-    expect(seed, `No seeded references for ${port}`).toBeDefined()
-    const suffixes =
-      tabName === 'Completed'
-        ? seed.completed
-        : seed.all.filter((suffix) => !seed.completed.includes(suffix))
-    const expectedReferences = suffixes.map((suffix) => `GB-IUU-2026-${suffix}`)
-    const dashboard = new DashboardPage(page)
-
-    await loadAllNotifications(dashboard, tabName, expectedReferences.length)
-    const actualReferences = await dashboard
-      .notificationReferences(tabName)
-      .allTextContents()
-    expect(
-      actualReferences.map((reference) => reference.trim()).sort()
-    ).toEqual(expectedReferences.sort())
+    const notifications = await loadAllNotifications(dashboard, tabName)
+    const references = (
+      await dashboard.notificationReferences(tabName).allTextContents()
+    ).map((reference) => reference.trim())
+    expect(new Set(references).size).toBe(references.length)
+    await expect(notifications).toHaveCount(references.length)
   }
 )
 

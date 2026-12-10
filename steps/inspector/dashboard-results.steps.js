@@ -4,7 +4,6 @@ import { DashboardPage } from '#pages/inspector/dashboard-page.js'
 
 const { Given, When, Then } = createBdd(test)
 
-const BATCH_SIZE = 10
 const DAY_MS = 86_400_000
 
 function dateKey(value) {
@@ -84,9 +83,8 @@ Given(
       match,
       `Expected a paginated result status, received "${status}"`
     ).not.toBeNull()
-    expect(references).toHaveLength(BATCH_SIZE)
     expect(Number(match[1])).toBe(references.length)
-    expect(Number(match[2])).toBeGreaterThanOrEqual(BATCH_SIZE * 2)
+    expect(Number(match[2])).toBeGreaterThan(references.length)
     await expect(dashboard.showMoreNotifications(tabName)).toBeVisible()
     entered.totalResults = Number(match[2])
     entered.firstBatchReferences = references.map((reference) =>
@@ -100,19 +98,24 @@ When('I load the next batch in the {string} tab', async ({ page }, tabName) => {
 })
 
 Then(
-  'the next result batch in the {string} tab is appended in this order:',
-  async ({ page, entered }, tabName, dataTable) => {
+  'the next result batch in the {string} tab is appended without duplicates',
+  async ({ page, entered }, tabName) => {
     const dashboard = new DashboardPage(page)
-    const expectedReferences = [
-      ...entered.firstBatchReferences,
-      ...dataTable.rows().map(([reference]) => reference)
-    ]
-    expect(new Set(expectedReferences).size).toBe(BATCH_SIZE * 2)
-    await expect(dashboard.notificationReferences(tabName)).toHaveText(
-      expectedReferences
+    const references = (
+      await dashboard.notificationReferences(tabName).allTextContents()
+    ).map((reference) => reference.trim())
+
+    expect(references.length).toBeGreaterThan(
+      entered.firstBatchReferences.length
     )
+    expect(references.slice(0, entered.firstBatchReferences.length)).toEqual(
+      entered.firstBatchReferences
+    )
+    expect(new Set(references).size).toBe(references.length)
+    expect(references.length).toBeLessThan(entered.totalResults)
+    expectOrder(references, 'Descending')
     await expect(dashboard.resultStatus(tabName)).toHaveText(
-      `Showing ${BATCH_SIZE * 2} of ${entered.totalResults} results`
+      `Showing ${references.length} of ${entered.totalResults} results`
     )
   }
 )

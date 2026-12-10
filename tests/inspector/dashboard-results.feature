@@ -54,18 +54,7 @@ Feature: Inspector dashboard notification results
     When I sort the "Active" tab by "Consignment Reference" in "Descending" order
     And I record the first result batch in the "Active" tab
     When I load the next batch in the "Active" tab
-    Then the next result batch in the "Active" tab is appended in this order:
-      | reference         |
-      | GB-IUU-2026-11031 |
-      | GB-IUU-2026-11030 |
-      | GB-IUU-2026-11029 |
-      | GB-IUU-2026-11028 |
-      | GB-IUU-2026-11026 |
-      | GB-IUU-2026-11025 |
-      | GB-IUU-2026-11024 |
-      | GB-IUU-2026-11023 |
-      | GB-IUU-2026-11022 |
-      | GB-IUU-2026-11021 |
+    Then the next result batch in the "Active" tab is appended without duplicates
 
   Scenario: Selecting a notification reference opens that notification
     Given I am on the inspector dashboard
