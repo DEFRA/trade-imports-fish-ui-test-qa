@@ -23,9 +23,10 @@ async function getDraft(request, id) {
   return response.json()
 }
 
-// Create a vessel draft and GET it by the returned ID.
-// The response must match the original ID, reference, organisation, draft status and transport.
-test('API-GET-01: retrieving an existing notification returns the saved draft', async ({
+// POST /notifications to create a vessel draft (201).
+// GET /notifications/{id} using the returned ID.
+// Expect 200 with the original ID, reference, organisation, DRAFT status and vessel transport.
+test('Get Notifications-01: retrieving an existing notification returns the saved draft', async ({
   request
 }) => {
   const { id, reference } = await createDraft(request, 'VESSEL')
@@ -52,9 +53,11 @@ function nextSummerArrivalDate() {
   return new Date(summerDate).toISOString().slice(0, 10)
 }
 
-// Save an arrival at Dover at 12:30 UK time on a summer date.
-// GET must keep the entered time and also return its UTC equivalent, 11:30Z.
-test('API-GET-02: retrieving a draft returns its saved arrival details and UTC timestamp', async ({
+// POST a vessel draft (201).
+// PATCH that ID with a Dover arrival at 12:30 UK time in summer (200).
+// GET the same ID.
+// Expect 200, the original vessel transport and the saved arrival with 12:30 local time and 11:30Z UTC.
+test('Get Notifications-02: retrieving a draft returns its saved arrival details and UTC timestamp', async ({
   request
 }) => {
   const expectedArrivalDate = nextSummerArrivalDate()
@@ -82,10 +85,13 @@ test('API-GET-02: retrieving a draft returns its saved arrival details and UTC t
   })
 })
 
-// GET a new vessel draft before and after saving a Tilbury arrival, GB export and a valid CHED.
-// The second GET must show the saved details and derived region and UTC time, with the same draft
-// identity, transport and creation time, but a later update time.
-test('API-GET-03: the same draft gains consignment details after transport is saved', async ({
+// POST a vessel draft (201).
+// GET it (200) to confirm it has no consignment fields.
+// PATCH the same ID with a Tilbury arrival, GB export and a valid CHED (200).
+// GET the draft again.
+// Expect 200 with the new fields, derived region and UTC time. The draft identity, transport
+// and creation time must stay the same, while the update time must be later.
+test('Get Notifications-03: the same draft gains consignment details after transport is saved', async ({
   request
 }) => {
   const { id, reference } = await createDraft(request, 'VESSEL')
@@ -138,9 +144,10 @@ test('API-GET-03: the same draft gains consignment details after transport is sa
   )
 })
 
-// Create separate vessel and road drafts. Their references must differ.
-// GET each ID to check it returns that draft's own reference and transport mode.
-test('API-GET-04: retrieving two drafts by ID returns the correct draft for each', async ({
+// POST a vessel draft and a road draft (201 each). Check that their references differ.
+// GET each returned ID.
+// Expect 200 with the ID, reference and mode for the requested draft.
+test('Get Notifications-04: retrieving two drafts by ID returns the correct draft for each', async ({
   request
 }) => {
   const vessel = await createDraft(request, 'VESSEL')
@@ -161,8 +168,9 @@ test('API-GET-04: retrieving two drafts by ID returns the correct draft for each
   }
 })
 
-// GET a valid UUID that was never used to create a draft. Expect a 404 not-found response.
-test('API-GET-05: retrieving an unknown notification returns 404', async ({
+// GET /notifications/{id} using a fresh, valid UUID that hasn't been used to create a draft.
+// Expect 404 and the not-found problem type.
+test('Get Notifications-05: retrieving an unknown notification returns 404', async ({
   request
 }) => {
   // A fresh UUID has a valid format but no matching draft.
@@ -177,9 +185,9 @@ test('API-GET-05: retrieving an unknown notification returns 404', async ({
   })
 })
 
-// GET a draft ID ending in "g", which is not a valid hexadecimal UUID character.
-// Expect a 400 validation error rather than a 404 for a valid but unknown ID.
-test('API-GET-06: retrieving a notification with a malformed UUID returns 400', async ({
+// GET /notifications/{id} using an ID ending in "g", which is not hexadecimal.
+// Expect 400 and the validation-error problem type, not a 404 for a valid but unknown ID.
+test('Get Notifications-06: retrieving a notification with a malformed UUID returns 400', async ({
   request
 }) => {
   const id = '00000000-0000-0000-0000-00000000000g'
