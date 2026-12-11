@@ -2,6 +2,7 @@ import { createBdd } from 'playwright-bdd'
 import { test, expect } from '#fixtures'
 import { ConsignmentDetailsPage } from '#pages/importer/consignment-details-page.js'
 import { arrivalDate, arrivalDateTimeFromNow } from '../../utils/dates.js'
+import { isEu, pickRandom } from '#utils/countries.js'
 
 const { Given, When, Then } = createBdd(test)
 
@@ -9,33 +10,85 @@ Given('I reopen the consignment details page', async ({ page }) => {
   await new ConsignmentDetailsPage(page).open()
 })
 
-When('I select the port of entry {string}', async ({ page }, port) => {
+// Entry steps record what was entered in `entered`, so the database check can compare against it
+
+When('I select the port of entry {string}', async ({ page, entered }, port) => {
   await new ConsignmentDetailsPage(page).selectPort(port)
+  entered.port = port
 })
 
-Given('I have entered valid arrival details', async ({ page }) => {
+Given('I have entered valid arrival details', async ({ page, entered }) => {
   const details = new ConsignmentDetailsPage(page)
-  await details.selectPort('Dover')
-  await details.enterDate(arrivalDate('tomorrow'))
+  entered.port = 'Dover'
+  entered.date = arrivalDate('tomorrow')
+  entered.time = '09:30'
+  await details.selectPort(entered.port)
+  await details.enterDate(entered.date)
   await details.enterTime('09', '30')
 })
 
+async function selectCountry(page, entered, country) {
+  await new ConsignmentDetailsPage(page).selectCountry(country.name)
+  entered.country = country
+}
+
 When(
   'I select {string} as the country of export',
-  async ({ page }, country) => {
-    await new ConsignmentDetailsPage(page).selectCountry(country)
+  async ({ page, entered }, name) => {
+    const details = new ConsignmentDetailsPage(page)
+    await details.selectCountry(name)
+    const code = await details.countryOfExport().inputValue()
+    entered.country = { code, name }
   }
 )
 
-When('I enter the CHED reference {string}', async ({ page }, reference) => {
-  await new ConsignmentDetailsPage(page).chedReference().fill(reference)
-})
+// Picks from every country offered, so each run can use a different one. The choice is
+// added to the test report so a failure can be repeated with the same country.
+When(
+  /^I select a random (EU|non-EU) country as the country of export$/,
+  async ({ page, entered, $testInfo }, pot) => {
+    const countries = await new ConsignmentDetailsPage(page).countries()
+    const inPot = countries.filter(({ code }) => isEu(code) === (pot === 'EU'))
+    expect(inPot, `No ${pot} countries are offered`).not.toHaveLength(0)
+    const country = pickRandom(inPot)
+    $testInfo.annotations.push({
+      type: `${pot} country of export`,
+      description: `${country.name} (${country.code})`
+    })
+    entered[pot] = country
+    await selectCountry(page, entered, country)
+  }
+)
+
+When(
+  /^I select the same (EU|non-EU) country again as the country of export$/,
+  async ({ page, entered }, pot) => {
+    await selectCountry(page, entered, entered[pot])
+  }
+)
+
+When(
+  'I enter the CHED reference {string}',
+  async ({ page, entered }, reference) => {
+    await new ConsignmentDetailsPage(page).chedReference().fill(reference)
+    entered.ched = reference
+  }
+)
 
 Then(
   'the selected country of export is {string}',
   async ({ page }, country) => {
     await expect(new ConsignmentDetailsPage(page).selectedCountry()).toHaveText(
       country
+    )
+  }
+)
+
+Then(
+  'the selected country of export is the one I chose',
+  async ({ page, entered }) => {
+    await expect(new ConsignmentDetailsPage(page).selectedCountry()).toHaveText(
+      entered.country.name
     )
   }
 )
@@ -109,26 +162,28 @@ When(
   }
 )
 
-async function enterArrivalFromNow(page, minutes) {
+async function enterArrivalFromNow(page, entered, minutes) {
   const { hour, minute, ...date } = arrivalDateTimeFromNow(minutes)
   const consignmentDetailsPage = new ConsignmentDetailsPage(page)
   await consignmentDetailsPage.enterDate(date)
   await consignmentDetailsPage.enterTime(hour, minute)
+  entered.date = date
+  entered.time = `${hour.padStart(2, '0')}:${minute.padStart(2, '0')}`
   return date
 }
 
 When(
   'I enter an arrival date and time {int} minutes from now',
-  async ({ page }, minutes) => {
-    await enterArrivalFromNow(page, minutes)
+  async ({ page, entered }, minutes) => {
+    await enterArrivalFromNow(page, entered, minutes)
   }
 )
 
 // Skipped late in the evening, when 3 hours from now is already tomorrow
 When(
   'I enter today as the arrival date with a time 3 hours from now',
-  async ({ page }) => {
-    const date = await enterArrivalFromNow(page, 180)
+  async ({ page, entered }) => {
+    const date = await enterArrivalFromNow(page, entered, 180)
     const today = arrivalDate('today')
     // eslint-disable-next-line playwright/no-skipped-test
     test.skip(
@@ -140,8 +195,9 @@ When(
 
 When(
   'I enter the arrival time hour {string} minute {string}',
-  async ({ page }, hour, minute) => {
+  async ({ page, entered }, hour, minute) => {
     await new ConsignmentDetailsPage(page).enterTime(hour, minute)
+    entered.time = `${hour.padStart(2, '0')}:${minute.padStart(2, '0')}`
   }
 )
 

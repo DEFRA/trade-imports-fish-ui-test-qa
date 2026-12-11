@@ -46,6 +46,31 @@ export function arrivalDateTimeFromNow(minutes) {
   )
 }
 
+// The UTC instant for a UK date and time, as the backend stores expectedArrivalAt.
+// UK time is UTC or UTC+1. A time repeated when the clocks go back gives the first occurrence.
+export function ukTimeToUtc({ day, month, year }, time) {
+  const [hour, minute] = time.split(':').map(Number)
+  const local = Date.UTC(
+    Number(year),
+    Number(month) - 1,
+    Number(day),
+    hour,
+    minute
+  )
+  return [local - 60 * 60 * 1000, local]
+    .map((utc) => new Date(utc))
+    .find((instant) => {
+      const uk = ukParts(instant)
+      return (
+        uk.day === Number(day) &&
+        uk.month === Number(month) &&
+        uk.year === Number(year) &&
+        uk.hour === hour &&
+        uk.minute === minute
+      )
+    })
+}
+
 export function arrivalDate(when) {
   const offset = DAY_OFFSETS[when]
   const clockChangeMonth = UK_CLOCK_CHANGE_MONTHS[when]

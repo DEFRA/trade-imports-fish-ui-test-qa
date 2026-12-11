@@ -41,6 +41,9 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: 1,
+  // @db scenarios also check MongoDB when MONGO_URI is set. They then run one at a
+  // time so each scenario can count the records it created
+  workers: process.env.MONGO_URI ? 1 : undefined,
   timeout: TEST_TIMEOUT_MS,
   expect: { timeout: EXPECT_TIMEOUT_MS },
   reporter: reporters,
