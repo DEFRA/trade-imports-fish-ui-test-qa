@@ -5,7 +5,6 @@ const DATABASE = 'trade-imports-fish-be'
 const COLLECTION = 'notifications'
 
 // CDP test suites cannot reach a service's MongoDB, so database checks only run locally
-const ALLOWED_ENVIRONMENT = 'local'
 const LOCAL_HOSTS = ['localhost', '127.0.0.1']
 
 // Allows for the test runner's clock and the backend's clock differing
@@ -31,8 +30,9 @@ function isLocalMongoUri(uri) {
 }
 
 function assertDbAllowed() {
-  const environment = getEnvironment() || 'local'
-  if (environment !== ALLOWED_ENVIRONMENT) {
+  // Any ENVIRONMENT (even "local") points the UI at a CDP domain; only unset means localhost
+  const environment = getEnvironment()
+  if (environment) {
     throw new Error(
       `Database checks only run against the local services, not "${environment}". Use playwright.local.config.js.`
     )
