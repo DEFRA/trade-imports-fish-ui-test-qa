@@ -4,10 +4,9 @@ import { getEnvironment } from './playwright/environment.js'
 const DATABASE = 'trade-imports-fish-be'
 const COLLECTION = 'notifications'
 
-// Database checks may only run against local Docker or the CDP TEST environment
-const ALLOWED_ENVIRONMENTS = ['local', 'test']
-
-const LOCAL_MONGO_URI = /^mongodb:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/
+// CDP test suites cannot reach a service's MongoDB, so database checks only run locally
+const ALLOWED_ENVIRONMENT = 'local'
+const LOCAL_HOSTS = ['localhost', '127.0.0.1']
 
 // Allows for the test runner's clock and the backend's clock differing
 const CLOCK_SKEW_MS = 10 * 60 * 1000
@@ -16,21 +15,35 @@ export function isDbConfigured() {
   return Boolean(process.env.MONGO_URI)
 }
 
+// True only if every host in the URI (including replica set members) is this machine
+function isLocalMongoUri(uri) {
+  const match = /^mongodb:\/\/([^/?]*)/.exec(uri)
+  if (!match) return false
+  const hosts = match[1].slice(match[1].lastIndexOf('@') + 1).split(',')
+  return hosts.every((host) => {
+    const [name, port, ...rest] = host.split(':')
+    return (
+      LOCAL_HOSTS.includes(name) &&
+      rest.length === 0 &&
+      (port === undefined || /^\d+$/.test(port))
+    )
+  })
+}
+
 function assertDbAllowed() {
   const environment = getEnvironment() || 'local'
-  if (!ALLOWED_ENVIRONMENTS.includes(environment)) {
+  if (environment !== ALLOWED_ENVIRONMENT) {
     throw new Error(
-      `Database checks only run against ${ALLOWED_ENVIRONMENTS.join(' or ')}, not "${environment}".`
+      `Database checks only run against the local services, not "${environment}". Use playwright.local.config.js.`
     )
   }
   if (!isDbConfigured()) {
     throw new Error('Database checks need MONGO_URI to be set.')
   }
   // The UI and the database must be the same environment, or every check is meaningless
-  const localDatabase = LOCAL_MONGO_URI.test(process.env.MONGO_URI)
-  if (localDatabase !== (environment === 'local')) {
+  if (!isLocalMongoUri(process.env.MONGO_URI)) {
     throw new Error(
-      `MONGO_URI points at ${localDatabase ? 'a local' : 'a remote'} database but the tests run against "${environment}". Use playwright.local.config.js for local database checks.`
+      'MONGO_URI must point at the local MongoDB (localhost or 127.0.0.1) because the tests run against the local services.'
     )
   }
 }

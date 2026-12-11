@@ -171,14 +171,14 @@ npm run local:start -- -FrontendBranch feature/FISB-222-review-and-change-commod
 
 Scenarios tagged `@db` also check what the backend saved in MongoDB, using read-only queries. CDP test suites cannot reach a service's MongoDB, so these checks only run against the local services: the backend and MongoDB in Docker, and the front end on `localhost:3000` (see [Starting the local services](#starting-the-local-services)).
 
-- **VS Code:** in the Testing panel, select the config `playwright.local.config.js`. It runs against the local services with the database checks on, whatever `ENVIRONMENT` is set in `.vscode/settings.json`.
+- **VS Code:** in the Testing panel, select the config `playwright.local.config.js`. It runs the importer tests against the local services with the database checks on, whatever `ENVIRONMENT` is set in `.vscode/settings.json`. Inspector tests are not included, because `local:start` does not start the inspector front end.
 - **Terminal:** `npx bddgen -c playwright.local.config.js && npx playwright test -c playwright.local.config.js`
 
 The config uses MongoDB at `mongodb://127.0.0.1:27017` unless `MONGO_URI` is set. With the database checks on, tests run one at a time.
 
 Without `MONGO_URI` (as on CDP, or with the main config), `@db` scenarios still run their UI checks. Each database step is reported as a skipped step, "Database check skipped: MONGO_URI is not set", and the test is annotated **database check: Not run**.
 
-A local `MONGO_URI` with `ENVIRONMENT` set to a CDP environment is refused, so the UI and the database are always the same environment.
+Database checks are refused unless both the tests and `MONGO_URI` point at the local services: the tests must run locally (as `playwright.local.config.js` does), and every host in `MONGO_URI` must be `localhost` or `127.0.0.1`. This keeps the UI and the database in the same environment.
 
 ### Jumping from a step to its code
 

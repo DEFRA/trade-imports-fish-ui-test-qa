@@ -134,9 +134,13 @@ function Start-Backend {
 
 function Get-FrontendProcess {
   if (-not (Test-Path $FrontendPidFile)) { return $null }
-  $processId = [int](Get-Content $FrontendPidFile -Raw)
-  $process = Get-Process -Id $processId -ErrorAction SilentlyContinue
-  if ($process -and $process.ProcessName -eq 'node') { return $process }
+  # The PID file holds the PID and the process start time, so a reused PID
+  # belonging to some other program is never mistaken for the front end.
+  $processId, $startTime = (Get-Content $FrontendPidFile -Raw).Trim() -split ' ', 2
+  $process = Get-Process -Id ([int]$processId) -ErrorAction SilentlyContinue
+  if ($process -and $process.ProcessName -eq 'node' -and "$($process.StartTime.ToFileTimeUtc())" -eq $startTime) {
+    return $process
+  }
   return $null
 }
 
@@ -200,7 +204,8 @@ function Start-Frontend {
   if (-not (Wait-ForUrl $FrontendUrl 90)) {
     Stop-WithError "The importer front end did not start. See $FrontendErrorLog and $FrontendLog."
   }
-  Set-Content $FrontendPidFile (Get-Port3000Owner).Id
+  $frontend = Get-Port3000Owner
+  Set-Content $FrontendPidFile "$($frontend.Id) $($frontend.StartTime.ToFileTimeUtc())"
   Write-Ok 'Importer front end is running on http://localhost:3000'
 }
 

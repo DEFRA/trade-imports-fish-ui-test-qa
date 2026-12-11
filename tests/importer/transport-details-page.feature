@@ -13,6 +13,7 @@ Feature: Transport details page
     And I start a new import
     When I select the transport method "<method>" and save and continue
     Then I am on the consignment details page
+    And the database holds 1 new notification
     And the database holds a draft for "<user>" with transport method "<method>"
 
     Examples:
