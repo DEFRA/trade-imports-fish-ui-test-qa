@@ -26,7 +26,9 @@ export class CommodityDetailsPage extends BasePage {
     return this.page.getByRole('textbox', { name: 'Weight in kilograms' })
   }
 
+  // The commodity picker's script only responds to typing once the page has loaded
   async selectCode(code) {
+    await this.page.waitForLoadState('load')
     await this.commodityCode().fill(code)
     await this.page
       .getByRole('option', { name: new RegExp(`^${code}\\b`) })

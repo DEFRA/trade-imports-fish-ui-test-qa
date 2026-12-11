@@ -45,5 +45,23 @@ export default defineConfig([
     // BDD steps run inside generated tests, which the rule cannot see
     files: ['steps/**/*.js'],
     rules: { 'playwright/no-standalone-expect': 'off' }
+  },
+
+  {
+    // Database access goes through utils/db.js only, which offers reads only
+    ignores: ['utils/db.js'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: 'mongodb',
+              message: 'Use utils/db.js, which keeps database access read-only.'
+            }
+          ]
+        }
+      ]
+    }
   }
 ])

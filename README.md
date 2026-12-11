@@ -147,6 +147,39 @@ The scenario **Returning from a notification restores the dashboard selections a
 
 If a test fails with `ERR_CONNECTION_REFUSED` on `localhost:3000`, `ENVIRONMENT` is not set. Check step 2, then run **Developer: Reload Window**.
 
+### Starting the local services
+
+Local runs (database checks and API tests) need the backend and MongoDB in Docker, and the importer front end on `localhost:3000`. One command sets these up (Windows; needs Docker Desktop, Git and Node.js installed):
+
+```powershell
+npm run local:start
+npm run local:status
+npm run local:stop
+```
+
+`local:start` opens Docker Desktop if it is closed, downloads or updates its own copies of `trade-imports-fish-be` and `trade-imports-fish-importer-fe` in `%LOCALAPPDATA%\fis-local-stack` (your own clones are not touched), starts the backend and MongoDB, builds and starts the front end in the background, and waits until they respond. It stops any other containers using the same ports. The first run takes several minutes; later runs take under a minute. The front end keeps running after the terminal is closed, until `local:stop`.
+
+Both services use `main` by default. To test work not yet merged, choose a branch:
+
+```powershell
+npm run local:start -- -FrontendBranch feature/FISB-222-review-and-change-commodity-details
+```
+
+`-BackendBranch` does the same for the backend. Front-end logs are in `%LOCALAPPDATA%\fis-local-stack\frontend.log`.
+
+### Database checks (local only)
+
+Scenarios tagged `@db` also check what the backend saved in MongoDB, using read-only queries. CDP test suites cannot reach a service's MongoDB, so these checks only run against the local services: the backend and MongoDB in Docker, and the front end on `localhost:3000` (see [Starting the local services](#starting-the-local-services)).
+
+- **VS Code:** in the Testing panel, select the config `playwright.local.config.js`. It runs against the local services with the database checks on, whatever `ENVIRONMENT` is set in `.vscode/settings.json`.
+- **Terminal:** `npx bddgen -c playwright.local.config.js && npx playwright test -c playwright.local.config.js`
+
+The config uses MongoDB at `mongodb://127.0.0.1:27017` unless `MONGO_URI` is set. With the database checks on, tests run one at a time.
+
+Without `MONGO_URI` (as on CDP, or with the main config), `@db` scenarios still run their UI checks. Each database step is reported as a skipped step, "Database check skipped: MONGO_URI is not set", and the test is annotated **database check: Not run**.
+
+A local `MONGO_URI` with `ENVIRONMENT` set to a CDP environment is refused, so the UI and the database are always the same environment.
+
 ### Jumping from a step to its code
 
 1. Install the **Cucumber** extension (publisher Cucumber, `CucumberOpen.cucumber-official`).
@@ -165,7 +198,7 @@ If a test fails with `ERR_CONNECTION_REFUSED` on `localhost:3000`, `ENVIRONMENT`
 
 The API suite checks `POST /notifications`: a valid vessel draft returns `201`, an identical request with the same idempotency key returns `200` and the same draft, and changing the transport mode while reusing the key returns `409`. It uses Playwright's `request` fixture without a browser. The `Idempotency-Key` is a generated UUID, not a Developer API Key. Each test leaves one synthetic draft in the target environment.
 
-- **Local:** Start the arrival-details backend on port `8085`, set `ENVIRONMENT=local`, and run `npm run test:api`.
+- **Local:** Run `npm run local:start` (see [Starting the local services](#starting-the-local-services)), then `npm run test:api` with `ENVIRONMENT` not set or set to `local`. From a laptop, the API tests cannot reach the CDP `test` backend (it returns `403`), so the VS Code Testing panel with `ENVIRONMENT=test` fails them.
 - **CDP:** Select the `test` environment and `PROFILE=api` in `trade-imports-fish-ui-test-qa` once the updated suite image is available. The runner must reach the backend's internal URL directly; do not use the ephemeral protected endpoint or a Developer API Key.
 
 ## Adding a test

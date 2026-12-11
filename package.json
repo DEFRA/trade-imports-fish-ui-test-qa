@@ -8,13 +8,17 @@
   },
   "imports": {
     "#fixtures": "./fixtures/index.js",
-    "#pages/*": "./pages/*"
+    "#pages/*": "./pages/*",
+    "#utils/*": "./utils/*"
   },
   "scripts": {
     "clean": "node -e \"for (const p of ['test-results','playwright-report','allure-results','allure-report','FAILED']) fs.rmSync(p, { recursive: true, force: true })\"",
     "test": "npm run clean && bddgen && playwright test",
     "test:importer": "npm run clean && bddgen && playwright test .features-gen/importer/",
     "test:inspector": "npm run clean && bddgen && playwright test .features-gen/inspector/",
+    "local:start": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/local-stack.ps1 start",
+    "local:stop": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/local-stack.ps1 stop",
+    "local:status": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/local-stack.ps1 status",
     "test:api": "npm run clean && playwright test --config playwright.api.config.js",
     "test:headed": "npm run clean && bddgen && playwright test --headed",
     "format": "prettier --write '**/*.{js,md,json,config.js}'",
@@ -42,6 +46,7 @@
     "eslint-plugin-playwright": "2.12.2",
     "eslint-plugin-prettier": "5.5.6",
     "husky": "9.1.7",
+    "mongodb": "7.9.1",
     "playwright-bdd": "9.2.1",
     "prettier": "3.9.6"
   }
