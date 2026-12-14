@@ -6,7 +6,8 @@ Feature: Review extracted information
     And I start a new import
     And I select the transport method "Ship or vessel" and save and continue
     And I have entered valid arrival details
-    And I select "France" as the country of export
+    And I select a random non-EU country as the country of export
+    And I enter the CHED reference "CHEDP.GB.2026.1234567"
     And I save and continue
     And I am redirected to commodity details
 

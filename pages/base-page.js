@@ -15,7 +15,9 @@ export class BasePage {
     return this.page.locator('.govuk-error-message')
   }
 
+  // Pages with client-side validation only handle the click once their script has loaded
   async saveAndContinue() {
+    await this.page.waitForLoadState('load')
     await this.page.getByRole('button', { name: 'Save and continue' }).click()
   }
 
