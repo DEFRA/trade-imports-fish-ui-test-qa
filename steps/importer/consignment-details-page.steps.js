@@ -2,6 +2,7 @@ import { createBdd } from 'playwright-bdd'
 import { test, expect } from '#fixtures'
 import { ConsignmentDetailsPage } from '#pages/importer/consignment-details-page.js'
 import { arrivalDate, arrivalDateTimeFromNow } from '../../utils/dates.js'
+import { isEu, pickRandom } from '../../utils/countries.js'
 
 const { Given, When, Then } = createBdd(test)
 
@@ -20,10 +21,40 @@ Given('I have entered valid arrival details', async ({ page }) => {
   await details.enterTime('09', '30')
 })
 
+async function selectCountry(page, entered, country) {
+  await new ConsignmentDetailsPage(page).selectCountry(country.name)
+  entered.country = country
+}
+
 When(
   'I select {string} as the country of export',
   async ({ page }, country) => {
     await new ConsignmentDetailsPage(page).selectCountry(country)
+  }
+)
+
+// Picks from every country offered, so each run can use a different one. The choice is
+// added to the test report so a failure can be repeated with the same country.
+When(
+  /^I select a random (EU|non-EU) country as the country of export$/,
+  async ({ page, entered, $testInfo }, pot) => {
+    const countries = await new ConsignmentDetailsPage(page).countries()
+    const inPot = countries.filter(({ code }) => isEu(code) === (pot === 'EU'))
+    expect(inPot, `No ${pot} countries are offered`).not.toHaveLength(0)
+    const country = pickRandom(inPot)
+    $testInfo.annotations.push({
+      type: `${pot} country of export`,
+      description: `${country.name} (${country.code})`
+    })
+    entered[pot] = country
+    await selectCountry(page, entered, country)
+  }
+)
+
+When(
+  /^I select the same (EU|non-EU) country again as the country of export$/,
+  async ({ page, entered }, pot) => {
+    await selectCountry(page, entered, entered[pot])
   }
 )
 
@@ -36,6 +67,15 @@ Then(
   async ({ page }, country) => {
     await expect(new ConsignmentDetailsPage(page).selectedCountry()).toHaveText(
       country
+    )
+  }
+)
+
+Then(
+  'the selected country of export is the one I chose',
+  async ({ page, entered }) => {
+    await expect(new ConsignmentDetailsPage(page).selectedCountry()).toHaveText(
+      entered.country.name
     )
   }
 )

@@ -30,6 +30,13 @@ When('I click Add commodity', async ({ page }) => {
   await new CommodityDetailsPage(page).addCommodity()
 })
 
+When('I clear the commodity entry fields', async ({ page }) => {
+  const details = new CommodityDetailsPage(page)
+  await details.commodityCode().fill('')
+  await details.commodityCode().press('Escape')
+  await details.weight().fill('')
+})
+
 When('I add these commodities:', async ({ page }, table) => {
   const details = new CommodityDetailsPage(page)
   for (const { code, species, weight } of table.hashes()) {

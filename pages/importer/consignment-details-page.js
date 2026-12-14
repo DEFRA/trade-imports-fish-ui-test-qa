@@ -41,6 +41,18 @@ export class ConsignmentDetailsPage extends BasePage {
     return this.countryOfExport().locator('option:checked')
   }
 
+  // Every country offered, as { code, name }, leaving out the empty "Select a country" entry
+  async countries() {
+    return this.countryOfExport()
+      .locator('option:not([value=""])')
+      .evaluateAll((options) =>
+        options.map((option) => ({
+          code: option.value,
+          name: option.textContent.trim()
+        }))
+      )
+  }
+
   chedReference() {
     return this.field('CHED reference')
   }

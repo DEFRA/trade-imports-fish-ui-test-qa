@@ -6,7 +6,8 @@ Feature: Commodity details
     And I start a new import
     And I select the transport method "Ship or vessel" and save and continue
     And I have entered valid arrival details
-    And I select "France" as the country of export
+    And I select a random non-EU country as the country of export
+    And I enter the CHED reference "CHEDP.GB.2026.1234567"
     And I save and continue
     And I am redirected to commodity details
 
@@ -44,6 +45,8 @@ Feature: Commodity details
       | code     | species   | weight  |
       | 03019985 | Rock cook | <shown> |
     And the commodity entry fields are cleared
+    When I save and continue
+    Then I am taken to review extracted information
 
     Examples:
       | weight | shown |
@@ -121,6 +124,8 @@ Feature: Commodity details
       | code     | species          | weight |
       | 03019985 | Rock cook        | 1      |
       | 03019985 | Goldsinny-wrasse | 2      |
+    When I save and continue
+    Then I am taken to review extracted information
 
 
   Scenario: Commodity Details-10: Multiple commodity codes are displayed after saving and returning from review
@@ -217,6 +222,8 @@ Feature: Commodity details
       | 03023519 | Atlantic bluefin tuna | 10000    |
       | 03024100 | Atlantic herring      | 12.345   |
       | 03024200 | European anchovy      | 0.1      |
+    When I save and continue
+    Then I am taken to review extracted information
 
 
   Scenario: Commodity Details-15: A removed commodity reappears after going back without saving
@@ -250,3 +257,7 @@ Feature: Commodity details
     And the commodity table shows:
       | code     | species   | weight |
       | 03019985 | Rock cook | 1      |
+    When I clear the commodity entry fields
+    Then the commodity entry fields are cleared
+    When I save and continue
+    Then I am taken to review extracted information
