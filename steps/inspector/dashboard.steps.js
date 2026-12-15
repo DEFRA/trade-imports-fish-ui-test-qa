@@ -5,13 +5,24 @@ import { SignInPage } from '#pages/inspector/sign-in-page.js'
 
 const { Given, When, Then } = createBdd(test)
 
-async function loadAllNotifications(dashboard, tabName) {
+function criterionLabel(label, entered) {
+  const bound = /^Arrival (from|to)$/.exec(label)?.[1]
+  if (!bound) return label
+
+  const date = entered.arrivalFilterDate
+  expect(date, 'A notification arrival date must have been recorded').toMatch(
+    /^\d{4}-\d{2}-\d{2}$/
+  )
+  return `Arrival ${bound}: ${date.split('-').reverse().join('/')}`
+}
+
+async function loadAllNotifications(dashboard, tabName, expectedCount) {
   const notifications = dashboard.notifications(tabName)
   await expect(notifications.first()).toBeVisible()
   const status = (await dashboard.resultStatus(tabName).innerText()).trim()
   const match = status.match(/Showing\s+(\d+)(?:\s+of\s+(\d+))?\s+results?/i)
   expect(match, `Expected a result count, received "${status}"`).not.toBeNull()
-  const expectedCount = Number(match[2] ?? match[1])
+  expect(Number(match[2] ?? match[1])).toBe(expectedCount)
   const showMore = dashboard.showMoreNotifications(tabName)
   let displayedCount = await notifications.count()
   while (displayedCount < expectedCount) {
@@ -83,6 +94,16 @@ Then('the {string} summary card is applied', async ({ page }, label) => {
 })
 
 Then(
+  'the {string} summary card is no longer applied',
+  async ({ page }, label) => {
+    const card = new DashboardPage(page).summaryCard(label)
+    await expect(
+      card.getByRole('link', { name: /^Apply filter\b/ })
+    ).toBeVisible()
+  }
+)
+
+Then(
   'the result count matches the recorded summary card count',
   async ({ page, entered }) => {
     await expect(new DashboardPage(page).notificationTotal()).toHaveText(
@@ -110,6 +131,10 @@ When(
   }
 )
 
+When('I submit {string} search for {string}', async ({ page }, tab, text) => {
+  await new DashboardPage(page).submitSearch(tab, text)
+})
+
 Then(
   'the {string} tab shows no matching notifications',
   async ({ page }, tab) => {
@@ -130,6 +155,22 @@ Then(
   async ({ page }, tab, reference) => {
     const dashboard = new DashboardPage(page)
     await expect(dashboard.notificationReferences(tab)).toHaveText([reference])
+    await expect(dashboard.showMoreNotifications(tab)).toBeHidden()
+  }
+)
+
+Then(
+  'the {string} tab shows only these notifications:',
+  async ({ page }, tab, table) => {
+    const dashboard = new DashboardPage(page)
+    const expected = table.raw().flat().sort()
+    await expect
+      .poll(async () =>
+        (await dashboard.notificationReferences(tab).allTextContents())
+          .map((reference) => reference.trim())
+          .sort()
+      )
+      .toEqual(expected)
     await expect(dashboard.showMoreNotifications(tab)).toBeHidden()
   }
 )
@@ -182,15 +223,25 @@ Then(
 )
 
 Then(
-  'all results in the {string} tab are displayed',
-  async ({ page }, tabName) => {
+  'the {string} tab shows all {int} seeded results with reference prefixes {string}',
+  async ({ page }, tabName, count, prefixes) => {
     const dashboard = new DashboardPage(page)
-    const notifications = await loadAllNotifications(dashboard, tabName)
+    await expect(dashboard.dashboardTab(tabName)).toHaveText(
+      `${tabName} (${count})`
+    )
+    await loadAllNotifications(dashboard, tabName, count)
     const references = (
       await dashboard.notificationReferences(tabName).allTextContents()
     ).map((reference) => reference.trim())
-    expect(new Set(references).size).toBe(references.length)
-    await expect(notifications).toHaveCount(references.length)
+    expect(new Set(references).size).toBe(count)
+    const seedPrefixes = prefixes.split(',')
+    expect(
+      references.filter(
+        (reference) =>
+          !seedPrefixes.some((prefix) => reference.startsWith(prefix))
+      ),
+      `Unexpected references in the ${tabName} tab`
+    ).toEqual([])
   }
 )
 
@@ -341,9 +392,83 @@ When('I filter by exporting country {string}', async ({ page }, country) => {
   await new DashboardPage(page).filterByExportingCountry(country)
 })
 
+When('I filter by risk indicator {string}', async ({ page }, indicator) => {
+  await new DashboardPage(page)
+    .riskIndicatorFilter('Active')
+    .selectOption({ label: indicator })
+})
+
 When('I apply the filters', async ({ page }) => {
   await new DashboardPage(page).applyFilters()
 })
+
+When(
+  'I set the {string} arrival date range from {string} to {string}',
+  async ({ page }, tab, from, to) => {
+    await new DashboardPage(page).enterArrivalDateRange(tab, from, to)
+  }
+)
+
+When(
+  'I submit the raw {string} arrival date from as {string}',
+  async ({ page }, tab, date) => {
+    await new DashboardPage(page).submitRawArrivalDate(tab, date)
+  }
+)
+
+When(
+  'I type {string} into the native {string} arrival date from field',
+  async ({ page }, digits, tab) => {
+    const arrival = new DashboardPage(page).arrivalDateFilter(tab, 'from')
+    await expect(arrival).toHaveAttribute('type', 'date')
+    await arrival.pressSequentially(digits)
+  }
+)
+
+Then('no dashboard error summary is shown', async ({ page }) => {
+  await expect(new DashboardPage(page).errorSummary()).toBeHidden()
+})
+
+Then(
+  'the {string} search suggests only these references:',
+  async ({ page }, tab, table) => {
+    const suggestions = new DashboardPage(page).searchSuggestions(tab)
+    const references = table.raw().flat()
+    await expect(suggestions.getByRole('option')).toHaveCount(references.length)
+    for (const reference of references) {
+      await expect(
+        suggestions.getByRole('option', { name: reference, exact: true })
+      ).toBeVisible()
+    }
+  }
+)
+
+Then(
+  'the {string} search suggests {string}',
+  async ({ page }, tab, reference) => {
+    const suggestions = new DashboardPage(page).searchSuggestions(tab)
+    await expect(
+      suggestions.getByRole('option', { name: reference, exact: true })
+    ).toBeVisible()
+  }
+)
+
+When(
+  'I choose the {string} search suggestion {string}',
+  async ({ page }, tab, reference) => {
+    await new DashboardPage(page)
+      .searchSuggestions(tab)
+      .getByRole('option', { name: reference, exact: true })
+      .click()
+  }
+)
+
+Then(
+  'the {string} search box contains {string}',
+  async ({ page }, tab, query) => {
+    await expect(new DashboardPage(page).searchbox(tab)).toHaveValue(query)
+  }
+)
 
 Then('results are displayed', async ({ page }) => {
   const dashboard = new DashboardPage(page)
@@ -441,6 +566,86 @@ Then(
     await expect(
       new DashboardPage(page).activeStatusFilter(status)
     ).toBeHidden()
+  }
+)
+
+Then('the Active status control is reset', async ({ page }) => {
+  const status = new DashboardPage(page).statusFilter('Active')
+  await expect(status.locator('option:checked')).toHaveText('All statuses')
+})
+
+Then(
+  'the {string} exporting country control shows {string}',
+  async ({ page }, tab, country) => {
+    const control = new DashboardPage(page).exportingCountryFilter(tab)
+    await expect(control.locator('option:checked')).toHaveText(country)
+  }
+)
+
+Then(
+  'the {string} risk indicator control shows {string}',
+  async ({ page }, tab, indicator) => {
+    const control = new DashboardPage(page).riskIndicatorFilter(tab)
+    await expect(control.locator('option:checked')).toHaveText(indicator)
+  }
+)
+
+Then(
+  'the {string} arrival date {string} control is cleared and {string} keeps the selected date',
+  async ({ page, entered }, tab, cleared, retained) => {
+    const dashboard = new DashboardPage(page)
+    await expect(dashboard.arrivalDateFilter(tab, cleared)).toHaveValue('')
+    await expect(dashboard.arrivalDateFilter(tab, retained)).toHaveValue(
+      entered.arrivalFilterDate
+    )
+  }
+)
+
+Then('the {string} form filters are reset', async ({ page }, tab) => {
+  const dashboard = new DashboardPage(page)
+  await expect(
+    dashboard.statusFilter(tab).locator('option:checked')
+  ).toHaveText('All statuses')
+  await expect(
+    dashboard.exportingCountryFilter(tab).locator('option:checked')
+  ).toHaveText('All origins')
+  await expect(
+    dashboard.riskIndicatorFilter(tab).locator('option:checked')
+  ).toHaveText('All risk indicators')
+  await expect(dashboard.arrivalDateFilter(tab, 'from')).toHaveValue('')
+  await expect(dashboard.arrivalDateFilter(tab, 'to')).toHaveValue('')
+})
+
+Then(
+  '{string} filters and sorting shows exactly these removable criteria:',
+  async ({ page, entered }, tab, table) => {
+    const dashboard = new DashboardPage(page)
+    const labels = table.raw().flat()
+    await expect(dashboard.activeCriteria(tab).getByRole('link')).toHaveCount(
+      labels.length
+    )
+    for (const label of labels) {
+      await expect(
+        dashboard.removeCriterionLink(tab, criterionLabel(label, entered))
+      ).toBeVisible()
+    }
+  }
+)
+
+When(
+  'I remove the {string} criterion in the {string} tab',
+  async ({ page, entered }, label, tab) => {
+    await new DashboardPage(page)
+      .removeCriterionLink(tab, criterionLabel(label, entered))
+      .click()
+  }
+)
+
+Then(
+  '{string} filters and sorting has no removable criteria',
+  async ({ page }, tab) => {
+    const criteria = new DashboardPage(page).activeCriteria(tab)
+    await expect(criteria.getByRole('link')).toHaveCount(0)
   }
 )
 

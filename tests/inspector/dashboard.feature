@@ -17,16 +17,57 @@ Feature: Inspector dashboard search, filter and sort
     When I select the "Completed" tab
     Then the Completed tab count matches all notifications with the "Completed" status tag
 
-  Scenario: Can filter by status and exporting country
+  Scenario: Status and exporting country filters only change results after Apply
     Given I am on the inspector dashboard
+    And I monitor the Active results before Apply
     When I filter by status "In progress"
     And I filter by exporting country "India"
-    And I apply the filters
+    Then the Active results stay unchanged for 1 second before Apply
+    When I apply the filters
     Then the active filters show status "In progress"
     And the active filters show exporting country "India"
     And results are displayed
     And every displayed notification has the status tag "In progress"
     And every displayed notification has exporting country "India"
+
+  Scenario: Risk and arrival filters combine with status and exporting country after Apply
+    Given I am on the inspector dashboard
+    When I filter by status "Requires document check"
+    And I filter by exporting country "Iceland"
+    And I apply the filters
+    Then the "Active" tab shows only these notifications:
+      | GB-IUU-2026-11021 |
+      | GB-IUU-2026-11022 |
+      | GB-IUU-2026-11042 |
+    Given I monitor the Active results before Apply
+    When I filter by risk indicator "Missing Evidence"
+    Then the Active results stay unchanged for 1 second before Apply
+    When I apply the filters
+    Then the "Active" tab shows only these notifications:
+      | GB-IUU-2026-11022 |
+      | GB-IUU-2026-11042 |
+    Given I monitor the Active results before Apply
+    When I restrict the "Active" arrival range to the date of "GB-IUU-2026-11042"
+    Then the Active results stay unchanged for 1 second before Apply
+    When I apply the filters
+    Then the "Active" tab shows only notification "GB-IUU-2026-11042"
+
+  Scenario: An arrival range includes both endpoints and excludes the adjacent dates
+    Given I am on the inspector dashboard
+    When I load the next batch in the "Active" tab
+    Then these "Active" notifications arrive on these days relative to "GB-IUU-2026-11026":
+      | reference         | days |
+      | GB-IUU-2026-11004 | -1   |
+      | GB-IUU-2026-11026 | 0    |
+      | GB-IUU-2026-11007 | 3    |
+      | GB-IUU-2026-11029 | 4    |
+    When I set the "Active" arrival range from notification "GB-IUU-2026-11026" to notification "GB-IUU-2026-11007"
+    And I apply the filters
+    Then the "Active" tab shows only these notifications:
+      | GB-IUU-2026-11005 |
+      | GB-IUU-2026-11007 |
+      | GB-IUU-2026-11026 |
+      | GB-IUU-2026-11028 |
 
   Scenario: Can clear the status filter with Clear all
     Given I record the dashboard notification count
@@ -39,16 +80,98 @@ Feature: Inspector dashboard search, filter and sort
     Then the status filter "In progress" is no longer active
     And the dashboard notification count returns to its original value
 
-  Scenario: Can clear the status filter with its active filter chip
-    Given I record the dashboard notification count
+  Scenario: Removing the status filter keeps the exporting country applied
+    Given I am on the inspector dashboard
+    And I filter by exporting country "France"
+    And I apply the filters
+    And the active filters show exporting country "France"
+    And I record the Active result message and visible notification references
     When I filter by status "In progress"
     And I apply the filters
     Then the active filters show status "In progress"
-    And the dashboard shows fewer notifications than before filtering
-    And every displayed notification has the status tag "In progress"
+    And the "Active" tab shows no matching notifications
     When I remove the active status filter "In progress"
     Then the status filter "In progress" is no longer active
-    And the dashboard notification count returns to its original value
+    And the Active status control is reset
+    And the active filters show exporting country "France"
+    And the Active result message and visible notification references are unchanged
+
+  Scenario: Suggestions come from the filtered listing and fill the search box
+    Given I am on the inspector dashboard
+    When I enter "GB-IUU-2026-1100" in the "Active" search box without applying it
+    Then the "Active" search suggests "GB-IUU-2026-11003"
+    When I enter "" in the "Active" search box without applying it
+    And I filter by exporting country "France"
+    And I apply the filters
+    Then the active filters show exporting country "France"
+    When I enter "GB-IUU-2026-1100" in the "Active" search box without applying it
+    Then the "Active" search suggests only these references:
+      | GB-IUU-2026-11001 |
+      | GB-IUU-2026-11002 |
+    When I choose the "Active" search suggestion "GB-IUU-2026-11002"
+    Then the "Active" search box contains "GB-IUU-2026-11002"
+
+  Scenario Outline: A <match> notification reference search excludes non-matching notifications
+    Given I am on the inspector dashboard
+    When I submit "Active" search for "<query>"
+    Then the "Active" tab shows only notification "GB-IUU-2026-11002"
+
+    Examples:
+      | match   | query             |
+      | full    | GB-IUU-2026-11002 |
+      | partial | 2026-11002        |
+
+  Scenario Outline: A <match> importer name search excludes non-matching notifications
+    Given I am on the inspector dashboard
+    When I submit "Active" search for "<query>"
+    Then the "Active" tab shows only these notifications:
+      | GB-IUU-2026-11001 |
+      | GB-IUU-2026-11002 |
+      | GB-IUU-2026-11003 |
+      | GB-IUU-2026-11021 |
+      | GB-IUU-2026-11034 |
+      | GB-IUU-2026-11041 |
+
+    Examples:
+      | match   | query                                 |
+      | full    | New England Seafood International Ltd |
+      | partial | Seafood International Ltd             |
+
+  Scenario: Importer search ignores letter case and surrounding spaces
+    Given I am on the inspector dashboard
+    When I submit "Active" search for "  new england  "
+    Then the "Active" tab shows only these notifications:
+      | GB-IUU-2026-11001 |
+      | GB-IUU-2026-11002 |
+      | GB-IUU-2026-11003 |
+      | GB-IUU-2026-11008 |
+      | GB-IUU-2026-11013 |
+      | GB-IUU-2026-11018 |
+      | GB-IUU-2026-11021 |
+      | GB-IUU-2026-11034 |
+      | GB-IUU-2026-11041 |
+
+  Scenario: The dashboard rejects an impossible date submitted past the native input and focuses the summary
+    Given I am on the inspector dashboard
+    When I submit the raw "Active" arrival date from as "2026-02-30"
+    Then the error summary says "Arrival date from must be a real date"
+    And the error summary receives focus
+
+  Scenario: The native arrival date field does not submit the impossible date typed on the keyboard
+    Given I am on the inspector dashboard
+    When I type "02302026" into the native "Active" arrival date from field
+    And I apply the filters
+    Then "Active" filters and sorting shows exactly these removable criteria:
+      | Arrival from: 02/03/2026 |
+    And no dashboard error summary is shown
+
+  Scenario: A reversed arrival range is rejected without changing the results
+    Given I am on the inspector dashboard
+    And I record the Active result message and visible notification references
+    When I set the "Active" arrival date range from "2026-10-31" to "2026-10-28"
+    And I apply the filters
+    Then the error summary says "Arrival date to must be the same as or after arrival date from"
+    And the Active result message and visible notification references are unchanged
 
   Scenario: An unmatched search updates the live result count and clearing it restores the results
     Given I am on the inspector dashboard
@@ -58,6 +181,160 @@ Feature: Inspector dashboard search, filter and sort
     And the "Active" result status shows "Showing 0 results"
     When I click Clear all on the dashboard
     Then the original Active result message and notification references return
+
+  Scenario: Exporting country updates the result count while keeping the workload card and search applied
+    Given I am on the inspector dashboard
+    When I apply the "Awaiting inspection" summary card
+    And I submit "Active" search for "New England"
+    And I filter by exporting country "France"
+    And I apply the filters
+    Then "Active" filters and sorting shows exactly these removable criteria:
+      | View: Awaiting inspection |
+      | Search: New England       |
+      | Exporting country: France |
+    And the "Active" tab shows only these notifications:
+      | GB-IUU-2026-11001 |
+      | GB-IUU-2026-11002 |
+    And the "Active" result status shows "Showing 2 results"
+    When I filter by exporting country "India"
+    And I apply the filters
+    Then "Active" filters and sorting shows exactly these removable criteria:
+      | View: Awaiting inspection |
+      | Search: New England       |
+      | Exporting country: India  |
+    And the "Active" tab shows no matching notifications
+    And the "Active" result status shows "Showing 0 results"
+    When I remove the "Exporting country: India" criterion in the "Active" tab
+    Then "Active" filters and sorting shows exactly these removable criteria:
+      | View: Awaiting inspection |
+      | Search: New England       |
+    And the "Active" exporting country control shows "All origins"
+    And the "Awaiting inspection" summary card is applied
+    And the "Active" search box contains "New England"
+    And the "Active" tab shows only these notifications:
+      | GB-IUU-2026-11001 |
+      | GB-IUU-2026-11002 |
+      | GB-IUU-2026-11003 |
+      | GB-IUU-2026-11013 |
+      | GB-IUU-2026-11021 |
+      | GB-IUU-2026-11034 |
+      | GB-IUU-2026-11041 |
+    And the "Active" result status shows "Showing 7 results"
+
+  Scenario: Removing the search keeps the workload card and exporting country applied
+    Given I am on the inspector dashboard
+    When I apply the "Awaiting inspection" summary card
+    And I submit "Active" search for "New England"
+    And I filter by exporting country "Iceland"
+    And I apply the filters
+    Then the "Active" tab shows only notification "GB-IUU-2026-11021"
+    When I remove the "Search: New England" criterion in the "Active" tab
+    Then "Active" filters and sorting shows exactly these removable criteria:
+      | View: Awaiting inspection   |
+      | Exporting country: Iceland |
+    And the "Active" search box contains ""
+    And the "Awaiting inspection" summary card is applied
+    And the "Active" exporting country control shows "Iceland"
+    And the "Active" tab shows only these notifications:
+      | GB-IUU-2026-11021 |
+      | GB-IUU-2026-11022 |
+      | GB-IUU-2026-11042 |
+
+  Scenario: Removing the workload card keeps the search and exporting country applied
+    Given I am on the inspector dashboard
+    When I apply the "Awaiting inspection" summary card
+    And I submit "Active" search for "GB-IUU-2026-110"
+    And I filter by exporting country "Canada"
+    And I apply the filters
+    Then the "Active" tab shows only these notifications:
+      | GB-IUU-2026-11028 |
+      | GB-IUU-2026-11038 |
+    When I remove the "View: Awaiting inspection" criterion in the "Active" tab
+    Then "Active" filters and sorting shows exactly these removable criteria:
+      | Search: GB-IUU-2026-110    |
+      | Exporting country: Canada |
+    And the "Awaiting inspection" summary card is no longer applied
+    And the "Active" search box contains "GB-IUU-2026-110"
+    And the "Active" exporting country control shows "Canada"
+    And the "Active" tab shows only these notifications:
+      | GB-IUU-2026-11018 |
+      | GB-IUU-2026-11028 |
+      | GB-IUU-2026-11038 |
+
+  Scenario: Removing the risk indicator keeps status and exporting country applied
+    Given I am on the inspector dashboard
+    When I filter by status "Requires document check"
+    And I filter by exporting country "Iceland"
+    And I filter by risk indicator "Missing Evidence"
+    And I apply the filters
+    Then "Active" filters and sorting shows exactly these removable criteria:
+      | Status: Requires document check  |
+      | Exporting country: Iceland       |
+      | Risk indicator: Missing Evidence |
+    And the "Active" tab shows only these notifications:
+      | GB-IUU-2026-11022 |
+      | GB-IUU-2026-11042 |
+    When I remove the "Risk indicator: Missing Evidence" criterion in the "Active" tab
+    Then "Active" filters and sorting shows exactly these removable criteria:
+      | Status: Requires document check |
+      | Exporting country: Iceland      |
+    And the "Active" risk indicator control shows "All risk indicators"
+    And the "Active" tab shows only these notifications:
+      | GB-IUU-2026-11021 |
+      | GB-IUU-2026-11022 |
+      | GB-IUU-2026-11042 |
+
+  Scenario Outline: Removing arrival <cleared> keeps arrival <retained> and exporting country applied
+    Given I am on the inspector dashboard
+    When I filter by exporting country "Canada"
+    And I apply the filters
+    And I restrict the "Active" arrival range to the date of "GB-IUU-2026-11038"
+    And I apply the filters
+    Then "Active" filters and sorting shows exactly these removable criteria:
+      | Exporting country: Canada |
+      | Arrival from              |
+      | Arrival to                |
+    And the "Active" tab shows only notification "GB-IUU-2026-11038"
+    When I remove the "Arrival <cleared>" criterion in the "Active" tab
+    Then "Active" filters and sorting shows exactly these removable criteria:
+      | Exporting country: Canada |
+      | Arrival <retained>        |
+    And the "Active" arrival date "<cleared>" control is cleared and "<retained>" keeps the selected date
+    And the "Active" tab shows only these notifications:
+      | GB-IUU-2026-11038 |
+      | <added>          |
+
+    Examples:
+      | cleared | retained | added            |
+      | from    | to       | GB-IUU-2026-11028 |
+      | to      | from     | GB-IUU-2026-11018 |
+
+  Scenario: Clear all clears the search, workload card and form filters
+    Given I am on the inspector dashboard
+    And I record the Active result message and visible notification references
+    When I apply the "Awaiting inspection" summary card
+    And I submit "Active" search for "New England"
+    And I filter by status "Requires document check"
+    And I filter by exporting country "France"
+    And I filter by risk indicator "Weight Mismatch"
+    And I restrict the "Active" arrival range to the date of "GB-IUU-2026-11002"
+    And I apply the filters
+    Then "Active" filters and sorting shows exactly these removable criteria:
+      | View: Awaiting inspection       |
+      | Search: New England             |
+      | Status: Requires document check |
+      | Exporting country: France       |
+      | Risk indicator: Weight Mismatch |
+      | Arrival from                    |
+      | Arrival to                      |
+    And the "Active" tab shows only notification "GB-IUU-2026-11002"
+    And the "Awaiting inspection" summary card is applied
+    And the "Active" search box contains "New England"
+    When I click Clear all on the dashboard
+    Then the "Active" form filters are reset
+    And the "Awaiting inspection" summary card is no longer applied
+    And "Active" filters and sorting has no removable criteria
+    And the original Active result message and notification references return
 
   Scenario: Returning from a notification restores the dashboard selections and result order
     Given I am on the inspector dashboard
