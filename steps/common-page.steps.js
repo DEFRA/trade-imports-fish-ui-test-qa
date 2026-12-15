@@ -12,6 +12,10 @@ Then('the error summary says {string}', async ({ page }, message) => {
   await expect(new BasePage(page).errorSummary()).toContainText(message)
 })
 
+Then('the error summary receives focus', async ({ page }) => {
+  await expect(new BasePage(page).errorSummary()).toBeFocused()
+})
+
 // Only for pages with a single field error, because the check expects one matching element
 Then('the field error says {string}', async ({ page }, message) => {
   await expect(new BasePage(page).fieldError()).toContainText(message)

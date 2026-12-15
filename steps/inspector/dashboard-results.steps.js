@@ -1,3 +1,4 @@
+import { setTimeout } from 'node:timers/promises'
 import { createBdd } from 'playwright-bdd'
 import { test, expect } from '#fixtures'
 import { DashboardPage } from '#pages/inspector/dashboard-page.js'
@@ -6,6 +7,15 @@ const { Given, When, Then } = createBdd(test)
 
 const DAY_MS = 86_400_000
 
+async function expectActiveResultsUnchanged(dashboard, entered) {
+  await expect(dashboard.resultStatus('Active')).toHaveText(
+    entered.resultMessage
+  )
+  await expect(dashboard.notificationReferences('Active')).toHaveText(
+    entered.notificationReferences
+  )
+}
+
 function dateKey(value) {
   const dateText = value.match(/\b\d{1,2}\s+[A-Za-z]{3,9}\s+\d{4}\b/)?.[0]
   expect(dateText, `Expected an arrival date in "${value}"`).toBeDefined()
@@ -13,6 +23,15 @@ function dateKey(value) {
   const timestamp = Date.parse(`${dateText} UTC`)
   expect(Number.isNaN(timestamp), `Could not parse "${dateText}"`).toBe(false)
   return new Date(timestamp).toISOString().slice(0, 10)
+}
+
+async function notificationArrivalDate(dashboard, tab, reference) {
+  const arrival = dashboard.detailIn(
+    dashboard.notification(tab, reference),
+    'Arrival'
+  )
+  await expect(arrival).toBeVisible()
+  return dateKey(await arrival.innerText())
 }
 
 function arrivalMinutes(value) {
@@ -69,54 +88,44 @@ async function expectArrivalGroups(dashboard, tabName, direction) {
   }
 }
 
-Given(
-  'I record the first result batch in the {string} tab',
-  async ({ page, entered }, tabName) => {
-    const dashboard = new DashboardPage(page)
-    const references = await dashboard
-      .notificationReferences(tabName)
-      .allTextContents()
-    const status = (await dashboard.resultStatus(tabName).innerText()).trim()
-    const match = status.match(/Showing\s+(\d+)\s+of\s+(\d+)\s+results?/)
-
-    expect(
-      match,
-      `Expected a paginated result status, received "${status}"`
-    ).not.toBeNull()
-    expect(Number(match[1])).toBe(references.length)
-    expect(Number(match[2])).toBeGreaterThan(references.length)
-    await expect(dashboard.showMoreNotifications(tabName)).toBeVisible()
-    entered.totalResults = Number(match[2])
-    entered.firstBatchReferences = references.map((reference) =>
-      reference.trim()
-    )
-  }
-)
-
 When('I load the next batch in the {string} tab', async ({ page }, tabName) => {
   await new DashboardPage(page).showMoreNotifications(tabName).click()
 })
 
 Then(
-  'the next result batch in the {string} tab is appended without duplicates',
-  async ({ page, entered }, tabName) => {
+  'the {string} results appear in these batches by reference suffix:',
+  async ({ page }, tabName, dataTable) => {
     const dashboard = new DashboardPage(page)
-    const references = (
-      await dashboard.notificationReferences(tabName).allTextContents()
-    ).map((reference) => reference.trim())
+    const references = dashboard.notificationReferences(tabName)
+    const status = dashboard.resultStatus(tabName)
+    const showMore = dashboard.showMoreNotifications(tabName)
+    const batches = dataTable
+      .rows()
+      .map(([suffixes]) =>
+        suffixes.split(/\s+/).map((suffix) => `GB-IUU-2026-${suffix}`)
+      )
+    const total = batches.flat().length
+    const expectedReferences = []
 
-    expect(references.length).toBeGreaterThan(
-      entered.firstBatchReferences.length
-    )
-    expect(references.slice(0, entered.firstBatchReferences.length)).toEqual(
-      entered.firstBatchReferences
-    )
-    expect(new Set(references).size).toBe(references.length)
-    expect(references.length).toBeLessThan(entered.totalResults)
-    expectOrder(references, 'Descending')
-    await expect(dashboard.resultStatus(tabName)).toHaveText(
-      `Showing ${references.length} of ${entered.totalResults} results`
-    )
+    for (const batch of batches) {
+      expectedReferences.push(...batch)
+      const displayed = expectedReferences.length
+      const hasMore = displayed < total
+
+      await expect(references, `First ${displayed} references`).toHaveText(
+        expectedReferences
+      )
+      await expect(status).toHaveText(
+        `Showing ${hasMore ? `${displayed} of ${total}` : total} results`
+      )
+
+      if (hasMore) {
+        await expect(showMore).toBeVisible()
+        await showMore.click()
+      } else {
+        await expect(showMore).toBeHidden()
+      }
+    }
   }
 )
 
@@ -172,13 +181,27 @@ When(
 Then(
   'the Active result message and visible notification references are unchanged',
   async ({ page, entered }) => {
-    const dashboard = new DashboardPage(page)
-    await expect(dashboard.resultStatus('Active')).toHaveText(
-      entered.resultMessage
+    await expectActiveResultsUnchanged(new DashboardPage(page), entered)
+  }
+)
+
+Given(
+  'I monitor the Active results before Apply',
+  async ({ page, entered }) => {
+    entered.resultsMonitor = await new DashboardPage(page).monitorResults(
+      'Active'
     )
-    await expect(dashboard.notificationReferences('Active')).toHaveText(
-      entered.notificationReferences
-    )
+  }
+)
+
+Then(
+  'the Active results stay unchanged for {int} second(s) before Apply',
+  async ({ entered }, seconds) => {
+    // Browser timers do not run in the no-JavaScript scenario.
+    await setTimeout(seconds * 1000)
+    const change = await entered.resultsMonitor.evaluate(({ stop }) => stop())
+    await entered.resultsMonitor.dispose()
+    expect(change, 'The displayed results changed before Apply').toBeNull()
   }
 )
 
@@ -201,6 +224,45 @@ Then(
     const [date, shownTime] = (await arrival.innerText()).split(' - ')
     dateKey(date)
     expect(shownTime).toBe(time)
+  }
+)
+
+When(
+  'I restrict the {string} arrival range to the date of {string}',
+  async ({ page, entered }, tab, reference) => {
+    const dashboard = new DashboardPage(page)
+    const date = await notificationArrivalDate(dashboard, tab, reference)
+    await dashboard.enterArrivalDateRange(tab, date, date)
+    entered.arrivalFilterDate = date
+  }
+)
+
+Then(
+  'these {string} notifications arrive on these days relative to {string}:',
+  async ({ page }, tab, reference, table) => {
+    const dashboard = new DashboardPage(page)
+    const anchor = Date.parse(
+      await notificationArrivalDate(dashboard, tab, reference)
+    )
+    for (const { reference: candidate, days } of table.hashes()) {
+      const actual = await notificationArrivalDate(dashboard, tab, candidate)
+      const expected = new Date(anchor + Number(days) * DAY_MS)
+        .toISOString()
+        .slice(0, 10)
+      expect(actual, `Expected arrival date for ${candidate}`).toBe(expected)
+    }
+  }
+)
+
+When(
+  'I set the {string} arrival range from notification {string} to notification {string}',
+  async ({ page }, tab, fromReference, toReference) => {
+    const dashboard = new DashboardPage(page)
+    const [from, to] = await Promise.all([
+      notificationArrivalDate(dashboard, tab, fromReference),
+      notificationArrivalDate(dashboard, tab, toReference)
+    ])
+    await dashboard.enterArrivalDateRange(tab, from, to)
   }
 )
 

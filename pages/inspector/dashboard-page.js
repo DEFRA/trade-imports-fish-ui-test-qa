@@ -1,6 +1,8 @@
 import { BasePage } from '../base-page.js'
 
 const RESULT_HEADING = /^Showing \d+(?: of \d+)? results?$/
+const NOTIFICATION_ROW = '.inspection-dashboard__stacked-row'
+const NOTIFICATION_REFERENCE = '.inspection-dashboard__reference'
 
 export class DashboardPage extends BasePage {
   static path = '/inspections'
@@ -32,15 +34,32 @@ export class DashboardPage extends BasePage {
   }
 
   async filterByStatusDropdown(status) {
-    await this.page
-      .getByRole('combobox', { name: 'Status', exact: true })
-      .selectOption({ label: status })
+    await this.statusFilter('Active').selectOption({ label: status })
+  }
+
+  statusFilter(tabName) {
+    return this.tabPanel(tabName).getByRole('combobox', {
+      name: 'Status',
+      exact: true
+    })
   }
 
   async filterByExportingCountry(country) {
-    await this.activeTab()
-      .getByRole('combobox', { name: 'Exporting country', exact: true })
-      .selectOption({ label: country })
+    await this.exportingCountryFilter('Active').selectOption({ label: country })
+  }
+
+  exportingCountryFilter(tabName) {
+    return this.tabPanel(tabName).getByRole('combobox', {
+      name: 'Exporting country',
+      exact: true
+    })
+  }
+
+  riskIndicatorFilter(tabName) {
+    return this.tabPanel(tabName).getByRole('combobox', {
+      name: 'Risk indicator',
+      exact: true
+    })
   }
 
   dashboardTab(tabName) {
@@ -89,10 +108,116 @@ export class DashboardPage extends BasePage {
       .filter({ has: this.page.getByRole('heading', { name: RESULT_HEADING }) })
   }
 
+  async monitorResults(tabName) {
+    await this.resultStatus(tabName).waitFor()
+    await this.notificationReferences(tabName).first().waitFor()
+    return this.tabPanel(tabName).evaluateHandle(
+      (panel, { headingPattern, referenceSelector }) => {
+        const document = panel.ownerDocument
+        const heading = new RegExp(headingPattern)
+        const readResults = () => {
+          const currentPanel = document.getElementById(panel.id)
+          const status = [
+            ...(currentPanel?.querySelectorAll('[role="status"]') ?? [])
+          ].find((region) =>
+            [
+              ...region.querySelectorAll('h1,h2,h3,h4,h5,h6,[role="heading"]')
+            ].some((element) => heading.test(element.textContent.trim()))
+          )
+          return {
+            message: status?.getClientRects().length
+              ? status.innerText.trim()
+              : null,
+            references: [
+              ...(currentPanel?.querySelectorAll(referenceSelector) ?? [])
+            ]
+              .filter((reference) => reference.getClientRects().length)
+              .map((reference) => reference.innerText.trim())
+          }
+        }
+
+        const baseline = readResults()
+        let change = null
+        const check = () => {
+          if (change) return
+          const actual = readResults()
+          if (JSON.stringify(actual) !== JSON.stringify(baseline)) {
+            change = { baseline, actual }
+          }
+        }
+        // Keep the first change even if the UI restores the original results.
+        const observer = new document.defaultView.MutationObserver(check)
+        observer.observe(document.body, {
+          subtree: true,
+          childList: true,
+          characterData: true,
+          attributes: true
+        })
+        return {
+          stop: () => {
+            observer.disconnect()
+            check()
+            return change
+          }
+        }
+      },
+      {
+        headingPattern: RESULT_HEADING.source,
+        referenceSelector: `${NOTIFICATION_ROW} ${NOTIFICATION_REFERENCE}`
+      }
+    )
+  }
+
   searchbox(tabName) {
     return this.tabPanel(tabName).getByLabel(
       'Notification reference or importer name'
     )
+  }
+
+  searchSuggestions(tabName) {
+    return this.tabPanel(tabName).getByRole('listbox')
+  }
+
+  async submitSearch(tabName, text) {
+    await this.searchbox(tabName).fill(text)
+    await this.tabPanel(tabName)
+      .getByRole('button', { name: 'Search', exact: true })
+      .click()
+  }
+
+  activeCriteria(tabName) {
+    return this.tabPanel(tabName).getByRole('group', {
+      name: 'Active filters and sorting',
+      exact: true
+    })
+  }
+
+  removeCriterionLink(tabName, label) {
+    return this.activeCriteria(tabName).getByRole('link', {
+      name: `Remove filter: ${label}`,
+      exact: true
+    })
+  }
+
+  arrivalDateFilter(tabName, bound) {
+    return this.tabPanel(tabName).getByLabel(`Arrival date ${bound}`, {
+      exact: true
+    })
+  }
+
+  async enterArrivalDateRange(tabName, from, to) {
+    await this.arrivalDateFilter(tabName, 'from').fill(from)
+    await this.arrivalDateFilter(tabName, 'to').fill(to)
+  }
+
+  async submitRawArrivalDate(tabName, date) {
+    const input = this.arrivalDateFilter(tabName, 'from')
+    // Native date inputs sanitise impossible dates before submission.
+    await input.evaluate((element) => {
+      element.type = 'text'
+    })
+    await input.fill(date)
+    await this.applyFilters(tabName)
   }
 
   notificationReferences(tabName) {
@@ -104,7 +229,7 @@ export class DashboardPage extends BasePage {
   }
 
   notifications(tabName) {
-    return this.tabPanel(tabName).locator('.inspection-dashboard__stacked-row')
+    return this.tabPanel(tabName).locator(NOTIFICATION_ROW)
   }
 
   notification(tabName, reference) {
@@ -198,7 +323,7 @@ export class DashboardPage extends BasePage {
   }
 
   referenceIn(result) {
-    return result.locator('.inspection-dashboard__reference')
+    return result.locator(NOTIFICATION_REFERENCE)
   }
 
   statusIn(result) {
