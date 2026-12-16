@@ -1,0 +1,205 @@
+/* eslint playwright/expect-expect: ["warn", { "assertFunctionNames": ["expectDeleted", "expectProblem", "expectUnchanged"] }] */
+import { randomUUID } from 'node:crypto'
+import { expect, test } from '@playwright/test'
+import {
+  attachments,
+  completeFile,
+  deleteDocument,
+  draftWithUpload,
+  expectProblem,
+  expectUnchanged,
+  getAttachedDocuments,
+  getNotification,
+  listed,
+  otherOrganisationId,
+  problemTypes,
+  recordedDocumentSet,
+  rejectedFile
+} from './documents.js'
+
+// FISB-248: DELETE /document-uploads/{uploadId}/document-sets/files/{fileId} removes a file
+
+// A draft with three attached files and one rejected file, saved in one set
+async function draftWithDocuments(request) {
+  const { draft, uploadId } = await draftWithUpload(request)
+  const files = [completeFile(), completeFile(), completeFile()]
+  const rejected = rejectedFile()
+  await recordedDocumentSet(request, uploadId, [...files, rejected])
+  const saved = await getNotification(request, draft.id)
+  return { saved, uploadId, files, rejected }
+}
+
+async function expectDeleted(response) {
+  expect(response.status()).toBe(204)
+  expect(await response.text()).toBe('')
+}
+
+// Create a draft with attached files A, B and C and GET it (200).
+// DELETE file A. Expect 204 with no body.
+// GET the notification: A's reference is removed, updatedAt is later and nothing else changed.
+// GET documents no longer lists A.
+test('Delete Documents-01: deleting an attached file removes it from the notification', async ({
+  request
+}) => {
+  const { saved, uploadId, files } = await draftWithDocuments(request)
+  const [fileA, fileB, fileC] = files
+
+  await expectDeleted(await deleteDocument(request, uploadId, fileA.fileId))
+  const after = await getNotification(request, saved.id)
+  expect(after).toEqual({
+    ...saved,
+    updatedAt: after.updatedAt,
+    notification: {
+      ...saved.notification,
+      documents: attachments(fileB, fileC)
+    }
+  })
+  expect(Date.parse(after.updatedAt)).toBeGreaterThan(
+    Date.parse(saved.updatedAt)
+  )
+  expect(await getAttachedDocuments(request, saved.id)).toEqual([
+    listed(uploadId, fileB),
+    listed(uploadId, fileC)
+  ])
+})
+
+// Create a draft with attached files A, B and C.
+// DELETE file B (204).
+// GET the notification and documents: A and C are still attached, in their original order.
+test('Delete Documents-02: deleting one file keeps the other files attached in order', async ({
+  request
+}) => {
+  const { saved, uploadId, files } = await draftWithDocuments(request)
+  const [fileA, fileB, fileC] = files
+
+  await expectDeleted(await deleteDocument(request, uploadId, fileB.fileId))
+  expect(
+    (await getNotification(request, saved.id)).notification.documents
+  ).toEqual(attachments(fileA, fileC))
+  expect(await getAttachedDocuments(request, saved.id)).toEqual([
+    listed(uploadId, fileA),
+    listed(uploadId, fileC)
+  ])
+})
+
+// Create a draft with attached files, DELETE file A (204) and GET the draft.
+// DELETE file A again. Expect 204.
+// GET the draft: unchanged, including updatedAt.
+test('Delete Documents-03: deleting the same file again returns 204 and changes nothing', async ({
+  request
+}) => {
+  const { saved, uploadId, files } = await draftWithDocuments(request)
+  await expectDeleted(await deleteDocument(request, uploadId, files[0].fileId))
+  const before = await getNotification(request, saved.id)
+
+  await expectDeleted(await deleteDocument(request, uploadId, files[0].fileId))
+  await expectUnchanged(request, before)
+})
+
+// Create a draft with attached files and a rejected file, and GET it (200).
+// DELETE the rejected file. Expect 204.
+// GET the notification: unchanged, including updatedAt, because only the set changes.
+test('Delete Documents-04: deleting a rejected file returns 204 and leaves the notification unchanged', async ({
+  request
+}) => {
+  const { saved, uploadId, rejected } = await draftWithDocuments(request)
+
+  await expectDeleted(await deleteDocument(request, uploadId, rejected.fileId))
+  await expectUnchanged(request, saved)
+})
+
+// Create a draft with attached files and GET it (200).
+// DELETE using the unknown upload or file ID. Expect 404 and the not-found problem type.
+// GET the draft: unchanged.
+for (const { testId, reason, target } of [
+  {
+    testId: 'Delete Documents-05',
+    reason: 'an unregistered upload ID',
+    target: ({ files }) => [randomUUID(), files[0].fileId]
+  },
+  {
+    testId: 'Delete Documents-06',
+    reason: 'a file ID that is not in the set',
+    target: ({ uploadId }) => [uploadId, randomUUID()]
+  }
+]) {
+  test(`${testId}: deleting a file with ${reason} returns 404`, async ({
+    request
+  }) => {
+    const draft = await draftWithDocuments(request)
+    const response = await deleteDocument(request, ...target(draft))
+
+    await expectProblem(response, 404, problemTypes.notFound)
+    await expectUnchanged(request, draft.saved)
+  })
+}
+
+// Create a draft with a registered upload. Record a complete file whose ID is in capitals (201)
+// and GET the draft. DELETE using the lowercase ID. Expect 404 and the draft unchanged.
+// DELETE using the ID exactly as sent. Expect 204 and the file no longer attached.
+// Dev (Q12): file IDs are case sensitive.
+test('Delete Documents-07: a file ID in capitals is deleted only by its exact ID', async ({
+  request
+}) => {
+  const { draft, uploadId } = await draftWithUpload(request)
+  const file = completeFile()
+  file.fileId = file.fileId.toUpperCase()
+  await recordedDocumentSet(request, uploadId, [file])
+  const before = await getNotification(request, draft.id)
+
+  await expectProblem(
+    await deleteDocument(request, uploadId, file.fileId.toLowerCase()),
+    404,
+    problemTypes.notFound
+  )
+  await expectUnchanged(request, before)
+
+  await expectDeleted(await deleteDocument(request, uploadId, file.fileId))
+  expect(await getAttachedDocuments(request, draft.id)).toEqual([])
+})
+
+// Create a draft owned by test-org with attached files and GET it (200).
+// DELETE file A using test-org-other. Expect 409 and the conflict problem type.
+// GET the draft: unchanged. DELETE file A with the owner (204).
+test('Delete Documents-08: deleting a file with a different organisation returns 409', async ({
+  request
+}) => {
+  const { saved, uploadId, files } = await draftWithDocuments(request)
+  const response = await deleteDocument(
+    request,
+    uploadId,
+    files[0].fileId,
+    otherOrganisationId
+  )
+
+  await expectProblem(response, 409, problemTypes.conflict)
+  await expectUnchanged(request, saved)
+  await expectDeleted(await deleteDocument(request, uploadId, files[0].fileId))
+})
+
+// Create a draft with attached files and GET it (200).
+// DELETE file A with the invalid organisation ID. Expect 400 and the validation-error problem type.
+// GET the draft: unchanged.
+for (const { testId, reason, owner } of [
+  { testId: 'Delete Documents-09', reason: 'no organisation ID', owner: null },
+  {
+    testId: 'Delete Documents-10',
+    reason: 'a blank organisation ID',
+    owner: ' '
+  }
+]) {
+  test(`${testId}: deleting a file with ${reason} returns 400`, async ({
+    request
+  }) => {
+    const { saved, uploadId, files } = await draftWithDocuments(request)
+    const response = await deleteDocument(
+      request,
+      uploadId,
+      files[0].fileId,
+      owner
+    )
+
+    await expectProblem(response, 400, problemTypes.validation)
+    await expectUnchanged(request, saved)
+  })
+}

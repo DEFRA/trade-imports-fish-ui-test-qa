@@ -165,6 +165,8 @@ If a test fails with `ERR_CONNECTION_REFUSED` on `localhost:3000`, `ENVIRONMENT`
 
 The API suite checks `POST /notifications`: a valid vessel draft returns `201`, an identical request with the same idempotency key returns `200` and the same draft, and changing the transport mode while reusing the key returns `409`. It uses Playwright's `request` fixture without a browser. The `Idempotency-Key` is a generated UUID, not a Developer API Key. Each test leaves one synthetic draft in the target environment.
 
+The supporting-document specs (`register-document-upload`, `record-document-set`, `get-documents` and `delete-document`) check the FISB-248 document metadata routes. They send metadata only: no files are uploaded and no S3 objects are created. They need a backend that includes FISB-248.
+
 - **Local:** Start the arrival-details backend on port `8085`, set `ENVIRONMENT=local`, and run `npm run test:api`.
 - **CDP:** Select the `test` environment and `PROFILE=api` in `trade-imports-fish-ui-test-qa` once the updated suite image is available. The runner must reach the backend's internal URL directly; do not use the ephemeral protected endpoint or a Developer API Key.
 
