@@ -91,7 +91,16 @@ When('I deselect the decision confirmation', async ({ page }) => {
   await new ConsignmentPage(page).decisionConfirmation().uncheck()
 })
 
-When('I submit the action', async ({ page }) => {
+// Recorded so scenarios can prove client-side validation blocked submission
+When('I submit the action', async ({ page, entered }) => {
+  if (!entered.postedPaths) {
+    page.on('request', (request) => {
+      if (request.method() === 'POST') {
+        entered.postedPaths.push(new URL(request.url()).pathname)
+      }
+    })
+  }
+  entered.postedPaths = []
   await new ConsignmentPage(page).submit()
 })
 
@@ -167,12 +176,17 @@ Then('the error summary lists only {string}', async ({ page }, message) => {
 })
 
 Then('the only field error says {string}', async ({ page }, message) => {
-  await expect(new ConsignmentPage(page).fieldError()).toContainText([message])
+  const errors = new ConsignmentPage(page).fieldError()
+  await expect(errors).toHaveCount(1)
+  await expect(errors).toContainText(message)
 })
 
 Then(
   'the action for consignment {string} is not submitted',
-  async ({ page }, reference) => {
+  async ({ page, entered }, reference) => {
+    expect(entered.postedPaths).not.toContain(
+      ConsignmentPage.actionPath(reference)
+    )
     await expect(page).toHaveURL(
       (url) =>
         url.pathname === ConsignmentPage.path(reference) &&

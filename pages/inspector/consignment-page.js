@@ -5,6 +5,10 @@ export class ConsignmentPage extends BasePage {
     return `/inspection/${encodeURIComponent(reference)}`
   }
 
+  static actionPath(reference) {
+    return `${ConsignmentPage.path(reference)}/action`
+  }
+
   // The action form's Show more and Show less controls are added by its script
   async open(reference) {
     await super.open(ConsignmentPage.path(reference))
