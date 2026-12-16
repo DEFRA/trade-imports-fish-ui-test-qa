@@ -152,8 +152,10 @@ test('Submit Notifications-03: repeating the same submission returns 200 with th
   await expectUnchanged(request, first)
 })
 
-// Submit a draft that is missing answers. Expect 422 with an errors map keyed by JSON Pointer
-// for each missing section required by the submitted schema, and the draft unchanged.
+// Submit a draft that is missing answers, for each combination of missing arrival, export details
+// and commodities (transport is always saved on creation). Expect 422 with an errors map keyed by
+// JSON Pointer for exactly the missing sections required by the submitted schema, and the draft unchanged.
+// The problem detail must not include any of the saved answer values.
 for (const { testId, reason, answers, missing } of [
   {
     testId: 'Submit Notifications-04',
@@ -171,6 +173,44 @@ for (const { testId, reason, answers, missing } of [
     reason: 'without commodities',
     answers: [{ arrival: arrivalTomorrow() }, euExport],
     missing: ['/notification/commodities']
+  },
+  {
+    testId: 'Submit Notifications-32',
+    reason: 'without an arrival',
+    answers: [euExport, { commodities }],
+    missing: ['/notification/arrival']
+  },
+  {
+    testId: 'Submit Notifications-33',
+    reason: 'without export details',
+    answers: [{ arrival: arrivalTomorrow() }, { commodities }],
+    missing: ['/notification/countryOfExport', '/notification/exportRegion']
+  },
+  {
+    testId: 'Submit Notifications-34',
+    reason: 'with only an arrival',
+    answers: [{ arrival: arrivalTomorrow() }],
+    missing: [
+      '/notification/commodities',
+      '/notification/countryOfExport',
+      '/notification/exportRegion'
+    ]
+  },
+  {
+    testId: 'Submit Notifications-35',
+    reason: 'with only export details',
+    answers: [euExport],
+    missing: ['/notification/arrival', '/notification/commodities']
+  },
+  {
+    testId: 'Submit Notifications-36',
+    reason: 'with only commodities',
+    answers: [{ commodities }],
+    missing: [
+      '/notification/arrival',
+      '/notification/countryOfExport',
+      '/notification/exportRegion'
+    ]
   }
 ]) {
   test(`${testId}: submitting a draft ${reason} returns 422 and leaves it unchanged`, async ({
@@ -184,11 +224,45 @@ for (const { testId, reason, answers, missing } of [
     const response = await submit(request, id, submission(before))
 
     expect(response.status()).toBe(422)
-    const { errors } = await response.json()
+    expect(response.headers()['content-type']).toContain(
+      'application/problem+json'
+    )
+    const body = await response.text()
+    for (const saved of ['VESSEL', 'DOVER', 'FR', '03021400', 'SAL']) {
+      expect(body).not.toContain(saved)
+    }
+    const { errors } = JSON.parse(body)
     expect(Object.keys(errors).sort()).toEqual(missing)
     await expectUnchanged(request, before)
   })
 }
+
+// Create a draft without commodities and submit it (422). Save the commodities (version + 1)
+// and submit the current version. Expect 200 and the notification stored as SUBMITTED.
+test('Submit Notifications-37: submitting again after completing a draft that was not ready returns 200', async ({
+  request
+}) => {
+  const id = await createDraft(request)
+  await saveAnswers(request, id, { arrival: arrivalTomorrow() })
+  await saveAnswers(request, id, euExport)
+  const incomplete = await getNotification(request, id)
+  const rejected = await submit(request, id, submission(incomplete))
+  expect(rejected.status()).toBe(422)
+
+  await saveAnswers(request, id, { commodities })
+  const completed = await getNotification(request, id)
+  expect(completed.concurrencyToken).toBe(incomplete.concurrencyToken + 1)
+  const record = await submitted(request, completed)
+
+  expect(record).toMatchObject({
+    id,
+    reference: incomplete.reference,
+    status: 'SUBMITTED',
+    concurrencyToken: completed.concurrencyToken + 1,
+    notification: { commodities: completed.notification.commodities }
+  })
+  await expectUnchanged(request, record)
+})
 
 // Submit a ready draft with a declaration that is not the approved one. Expect 400 and the draft unchanged.
 for (const { testId, reason, statements, optionVersion } of [
@@ -334,6 +408,25 @@ test('Submit Notifications-19: submitting an unknown notification returns 404', 
   expect(response.status()).toBe(404)
 })
 
+// Submit a valid request for a ready draft, with one character removed from the ID in the URL.
+// Expect 400 and the draft unchanged.
+test('Submit Notifications-38: submitting with an ID that is not a valid UUID returns 400 and leaves the draft unchanged', async ({
+  request
+}) => {
+  const before = await readyDraft(request)
+  const response = await submit(
+    request,
+    before.id.slice(0, -1),
+    submission(before)
+  )
+
+  expect(response.status()).toBe(400)
+  expect(response.headers()['content-type']).toContain(
+    'application/problem+json'
+  )
+  await expectUnchanged(request, before)
+})
+
 // Submit a ready draft as test-org-other. Expect 409 and the draft unchanged.
 test('Submit Notifications-20: submitting a draft for a different organisation returns 409 and leaves it unchanged', async ({
   request
@@ -351,7 +444,8 @@ test('Submit Notifications-20: submitting a draft for a different organisation r
 
 // Read a ready draft, then change its transport (version + 1).
 // Submit with the version read before the change. Expect 409 and the changed draft kept as it is.
-test('Submit Notifications-21: submitting a version that has since changed returns 409 and leaves the draft unchanged', async ({
+// Submit again with the current version. Expect 200 and the changed answer submitted.
+test('Submit Notifications-21: submitting a version that has since changed returns 409, and submitting the current version then returns 200', async ({
   request
 }) => {
   const reviewed = await readyDraft(request)
@@ -365,6 +459,14 @@ test('Submit Notifications-21: submitting a version that has since changed retur
 
   expect(response.status()).toBe(409)
   await expectUnchanged(request, current)
+
+  const record = await submitted(request, current)
+  expect(record).toMatchObject({
+    status: 'SUBMITTED',
+    concurrencyToken: current.concurrencyToken + 1,
+    notification: { transport: { mode: 'ROAD_VEHICLE' } }
+  })
+  await expectUnchanged(request, record)
 })
 
 // Submit a ready draft (200). Submit it again with a different request. Expect 409 and the submitted record unchanged.

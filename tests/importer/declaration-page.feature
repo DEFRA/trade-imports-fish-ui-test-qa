@@ -56,3 +56,17 @@ Feature: Declaration page - confirm your notification
   Scenario: Declaration-06: Opening the declaration without continuing from the review page returns to the review page
     When I open the "declaration" page by URL
     Then I am taken to review extracted information
+
+  Scenario Outline: Declaration-07: A ticked declaration is not kept after going back to the review page
+    Given I save and continue
+    And I tick the declaration
+    When I go back from the declaration using the <route>
+    And I am returned to the review page
+    And I save and continue
+    Then I am on the declaration page
+    And the only checkbox is "I confirm the declaration above." and it is not ticked
+
+    Examples:
+      | route          |
+      | "Back link"    |
+      | "browser Back" |

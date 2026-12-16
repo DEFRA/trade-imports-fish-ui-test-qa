@@ -56,6 +56,25 @@ When('I follow the Back link from the declaration', async ({ page }) => {
   await new DeclarationPage(page).backLink().click()
 })
 
+When('I tick the declaration', async ({ page }) => {
+  const confirmation = new DeclarationPage(page).confirmation()
+  await confirmation.check()
+  await expect(confirmation).toBeChecked()
+})
+
+When(
+  'I go back from the declaration using the {string}',
+  async ({ page }, route) => {
+    if (route === 'Back link') {
+      await new DeclarationPage(page).backLink().click()
+    } else if (route === 'browser Back') {
+      await page.goBack()
+    } else {
+      throw new Error(`No way back from the declaration is called "${route}"`)
+    }
+  }
+)
+
 When(
   'I save and continue without confirming the declaration',
   async ({ page }) => {
