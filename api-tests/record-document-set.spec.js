@@ -5,6 +5,7 @@ import { organisationId } from './notifications.js'
 import {
   attachments,
   completeFile,
+  conflictDetails,
   deleteDocument,
   documentSet,
   draftWithUpload,
@@ -396,7 +397,8 @@ test('Record Document Sets-35: recording a set for an unregistered upload return
 })
 
 // Create a draft owned by test-org with a registered upload and GET it (200).
-// Record a set using test-org-other. Expect 409 and the conflict problem type.
+// Record a set using test-org-other. Expect 409, the conflict problem type and the
+// "only a draft belonging to the same organisation" detail.
 // GET the draft: it is unchanged. Record the same set with the owner (201).
 test('Record Document Sets-36: recording a set with a different organisation returns 409', async ({
   request
@@ -409,7 +411,12 @@ test('Record Document Sets-36: recording a set with a different organisation ret
     documentSet(files, { organisationId: otherOrganisationId })
   )
 
-  await expectProblem(response, 409, problemTypes.conflict)
+  await expectProblem(
+    response,
+    409,
+    problemTypes.conflict,
+    conflictDetails.notOwnedDraft
+  )
   await expectUnchanged(request, draft)
   await recordedDocumentSet(request, uploadId, files)
 })
@@ -537,7 +544,8 @@ test('Record Document Sets-43: repeating a set after a file was deleted returns 
 })
 
 // Create a draft owned by test-org with a registered upload, record a set (201) and GET the draft.
-// Repeat the identical set using test-org-other. Expect 409 and the conflict problem type.
+// Repeat the identical set using test-org-other. Expect 409, the conflict problem type and the
+// "belongs to another organisation" detail.
 // GET the draft: unchanged.
 test('Record Document Sets-44: repeating a set with a different organisation returns 409', async ({
   request
@@ -553,7 +561,12 @@ test('Record Document Sets-44: repeating a set with a different organisation ret
     documentSet(files, { organisationId: otherOrganisationId })
   )
 
-  await expectProblem(response, 409, problemTypes.conflict)
+  await expectProblem(
+    response,
+    409,
+    problemTypes.conflict,
+    conflictDetails.otherOrganisation
+  )
   await expectUnchanged(request, before)
 })
 

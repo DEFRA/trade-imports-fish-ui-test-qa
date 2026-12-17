@@ -5,6 +5,7 @@ import { organisationId } from './notifications.js'
 import {
   attachments,
   completeFile,
+  conflictDetails,
   createDraft,
   expectProblem,
   expectUnchanged,
@@ -171,7 +172,8 @@ test('Register Document Uploads-12: registering an upload for an unknown notific
 })
 
 // POST a vessel draft owned by test-org and GET it (200).
-// Register a fresh upload ID using test-org-other. Expect 409 and the conflict problem type.
+// Register a fresh upload ID using test-org-other. Expect 409, the conflict problem type and the
+// "belongs to another organisation" detail.
 // GET the draft: it is unchanged. Register the same upload ID with the owner (201).
 test('Register Document Uploads-13: registering an upload with a different organisation returns 409', async ({
   request
@@ -185,7 +187,12 @@ test('Register Document Uploads-13: registering an upload with a different organ
     otherOrganisationId
   )
 
-  await expectProblem(response, 409, problemTypes.conflict)
+  await expectProblem(
+    response,
+    409,
+    problemTypes.conflict,
+    conflictDetails.otherOrganisation
+  )
   await expectUnchanged(request, before)
   expect((await registerUpload(request, before.id, uploadId)).status()).toBe(
     201

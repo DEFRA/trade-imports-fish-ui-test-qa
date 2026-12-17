@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { expect, test } from '@playwright/test'
 import {
   completeFile,
+  conflictDetails,
   createDraft,
   draftWithUpload,
   expectProblem,
@@ -106,8 +107,8 @@ test('Get Documents-04: listing documents for an unknown notification returns 40
 })
 
 // Create a draft owned by test-org with an attached file.
-// GET its documents using test-org-other. Expect 409 and the conflict problem type, with no
-// document details in the response.
+// GET its documents using test-org-other. Expect 409, the conflict problem type and the
+// "belongs to another organisation" detail, with no document details in the response.
 test('Get Documents-05: listing documents with a different organisation returns 409', async ({
   request
 }) => {
@@ -117,7 +118,12 @@ test('Get Documents-05: listing documents with a different organisation returns 
 
   const response = await getDocuments(request, draft.id, otherOrganisationId)
 
-  await expectProblem(response, 409, problemTypes.conflict)
+  await expectProblem(
+    response,
+    409,
+    problemTypes.conflict,
+    conflictDetails.otherOrganisation
+  )
   expect(await response.text()).not.toContain(file.fileId)
 })
 
