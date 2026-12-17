@@ -22,16 +22,14 @@ import {
   rejectedFile
 } from './documents.js'
 
-// FISB-248: POST /document-uploads/{uploadId}/document-sets records the final CDP Uploader results
-
 async function savedDocuments(request, id) {
   return (await getNotification(request, id)).notification.documents
 }
 
 // Create a draft with a registered upload and GET it (200).
 // Record two complete files, one with every optional field. Expect 201 with no body or Location header.
-// GET the notification: both are attached in request order as CATCH_CERTIFICATE, updatedAt is later
-// and nothing else has changed. GET documents lists both in the same order.
+// GET the notification: both are attached in request order as CATCH_CERTIFICATE, updatedAt is later,
+// concurrencyToken has gone up by 1 and nothing else has changed. GET documents lists both in the same order.
 test('Record Document Sets-01: recording complete files attaches them to the notification in request order', async ({
   request
 }) => {
@@ -50,6 +48,7 @@ test('Record Document Sets-01: recording complete files attaches them to the not
   expect(after).toEqual({
     ...draft,
     updatedAt: after.updatedAt,
+    concurrencyToken: draft.concurrencyToken + 1,
     notification: {
       ...draft.notification,
       documents: attachments(first, second)
@@ -120,20 +119,25 @@ for (const { testId, reason, files } of [
 
 // Create a draft with a registered upload.
 // Record a complete file whose ID is in capitals (201).
-// GET the notification and documents: the file ID is stored exactly as sent.
-// Dev (Q12): file IDs are case sensitive, so the backend must not lowercase them.
-test('Record Document Sets-05: a file ID in capitals is stored exactly as sent', async ({
+// GET the notification and documents: the file is attached under the same UUID, ignoring case.
+// Dev (Q12, revised): case doesn't matter in UUIDs, so the ID may be stored in either case.
+test('Record Document Sets-05: a file ID in capitals is accepted and stored as the same UUID', async ({
   request
 }) => {
   const { draft, uploadId } = await draftWithUpload(request)
   const file = completeFile()
   file.fileId = file.fileId.toUpperCase()
+  const sameFile = { ...file, fileId: file.fileId.toLowerCase() }
+  const ignoringCase = (documents, key) =>
+    documents.map((doc) => ({ ...doc, [key]: doc[key].toLowerCase() }))
 
   await recordedDocumentSet(request, uploadId, [file])
-  expect(await savedDocuments(request, draft.id)).toEqual(attachments(file))
-  expect(await getAttachedDocuments(request, draft.id)).toEqual([
-    listed(uploadId, file)
-  ])
+  expect(
+    ignoringCase(await savedDocuments(request, draft.id), 'documentId')
+  ).toEqual(attachments(sameFile))
+  expect(
+    ignoringCase(await getAttachedDocuments(request, draft.id), 'fileId')
+  ).toEqual([listed(uploadId, sameFile)])
 })
 
 // Create a draft with a registered upload.
@@ -249,6 +253,18 @@ for (const { testId, reason, data } of [
     }
   },
   {
+    // Dev (Q12, revised): case doesn't matter in UUIDs, so these are the same ID.
+    testId: 'Record Document Sets-18',
+    reason: 'the same file ID twice, once in capitals',
+    data: () => {
+      const fileId = randomUUID()
+      return documentSet([
+        completeFile({ fileId }),
+        completeFile({ fileId: fileId.toUpperCase() })
+      ])
+    }
+  },
+  {
     testId: 'Record Document Sets-19',
     reason: 'a file without a status',
     data: () => documentSet([withoutField('fileStatus')])
@@ -354,28 +370,6 @@ for (const { testId, reason, data } of [
     await recordedDocumentSet(request, uploadId, [completeFile()])
   })
 }
-
-// Create a draft with a registered upload.
-// Record two complete files whose IDs differ only in case (201).
-// GET the notification and documents: both are attached as separate files, each with its ID as sent.
-// Dev (Q12): file IDs are case sensitive, so these are two different IDs, not a duplicate.
-test('Record Document Sets-18: file IDs that differ only in case are recorded as different files', async ({
-  request
-}) => {
-  const { draft, uploadId } = await draftWithUpload(request)
-  const fileId = randomUUID()
-  const lower = completeFile({ fileId })
-  const upper = completeFile({ fileId: fileId.toUpperCase() })
-
-  await recordedDocumentSet(request, uploadId, [lower, upper])
-  expect(await savedDocuments(request, draft.id)).toEqual(
-    attachments(lower, upper)
-  )
-  expect(await getAttachedDocuments(request, draft.id)).toEqual([
-    listed(uploadId, lower),
-    listed(uploadId, upper)
-  ])
-})
 
 // Record a set against a fresh upload ID that was never registered.
 // Expect 404, the not-found problem type and the "no active upload session" detail.
@@ -592,3 +586,54 @@ test('Record Document Sets-45: a second upload session adds its files after the 
     listed(secondUpload, fileC)
   ])
 })
+
+// Create a draft with a registered lowercase upload ID and GET it (200).
+// Record a set against the same upload ID in capitals. Expect 404 and the not-found problem type.
+// GET the draft: unchanged. Record the same set against the lowercase ID (201).
+// Backend docs: upload IDs are matched case-sensitively, so the capitalised ID has no session.
+test('Record Document Sets-46: recording a set against the upload ID in a different case returns 404', async ({
+  request
+}) => {
+  const { draft, uploadId } = await draftWithUpload(request)
+  const files = [completeFile()]
+  const response = await recordDocumentSet(
+    request,
+    uploadId.toUpperCase(),
+    documentSet(files)
+  )
+
+  await expectProblem(response, 404, problemTypes.notFound)
+  await expectUnchanged(request, draft)
+  await recordedDocumentSet(request, uploadId, files)
+})
+
+// Create a draft with a registered upload and GET it (200).
+// Record a valid set using the invalid upload ID in the path. Expect 400 and the validation-error problem type.
+// GET the draft: unchanged.
+// Backend docs: invalid upload UUIDs, including shortened forms, return 400.
+for (const { testId, reason, pathId } of [
+  {
+    testId: 'Record Document Sets-47',
+    reason: 'an upload ID in the path that is not a UUID',
+    pathId: 'upload-123'
+  },
+  {
+    testId: 'Record Document Sets-48',
+    reason: 'a shortened UUID upload ID in the path',
+    pathId: '1-1-1-1-1'
+  }
+]) {
+  test(`${testId}: recording a set with ${reason} returns 400`, async ({
+    request
+  }) => {
+    const { draft } = await draftWithUpload(request)
+    const response = await recordDocumentSet(
+      request,
+      pathId,
+      documentSet([completeFile()])
+    )
+
+    await expectProblem(response, 400, problemTypes.validation)
+    await expectUnchanged(request, draft)
+  })
+}

@@ -36,7 +36,8 @@ async function expectDeleted(response) {
 
 // Create a draft with attached files A, B and C and GET it (200).
 // DELETE file A. Expect 204 with no body.
-// GET the notification: A's reference is removed, updatedAt is later and nothing else changed.
+// GET the notification: A's reference is removed, updatedAt is later, concurrencyToken has gone up by 1
+// and nothing else changed.
 // GET documents no longer lists A.
 test('Delete Documents-01: deleting an attached file removes it from the notification', async ({
   request
@@ -49,6 +50,7 @@ test('Delete Documents-01: deleting an attached file removes it from the notific
   expect(after).toEqual({
     ...saved,
     updatedAt: after.updatedAt,
+    concurrencyToken: saved.concurrencyToken + 1,
     notification: {
       ...saved.notification,
       documents: attachments(fileB, fileC)
@@ -134,27 +136,19 @@ for (const { testId, reason, target } of [
   })
 }
 
-// Create a draft with a registered upload. Record a complete file whose ID is in capitals (201)
-// and GET the draft. DELETE using the lowercase ID. Expect 404 and the draft unchanged.
-// DELETE using the ID exactly as sent. Expect 204 and the file no longer attached.
-// Dev (Q12): file IDs are case sensitive.
-test('Delete Documents-07: a file ID in capitals is deleted only by its exact ID', async ({
+// Create a draft with a registered upload. Record a complete file with a lowercase ID (201).
+// DELETE using the same ID in capitals. Expect 204 and the file no longer attached.
+// Dev (Q12, revised): case doesn't matter in UUIDs.
+test('Delete Documents-07: a file can be deleted using its ID in capitals', async ({
   request
 }) => {
   const { draft, uploadId } = await draftWithUpload(request)
   const file = completeFile()
-  file.fileId = file.fileId.toUpperCase()
   await recordedDocumentSet(request, uploadId, [file])
-  const before = await getNotification(request, draft.id)
 
-  await expectProblem(
-    await deleteDocument(request, uploadId, file.fileId.toLowerCase()),
-    404,
-    problemTypes.notFound
+  await expectDeleted(
+    await deleteDocument(request, uploadId, file.fileId.toUpperCase())
   )
-  await expectUnchanged(request, before)
-
-  await expectDeleted(await deleteDocument(request, uploadId, file.fileId))
   expect(await getAttachedDocuments(request, draft.id)).toEqual([])
 })
 
@@ -198,6 +192,52 @@ for (const { testId, reason, owner } of [
       files[0].fileId,
       owner
     )
+
+    await expectProblem(response, 400, problemTypes.validation)
+    await expectUnchanged(request, saved)
+  })
+}
+
+// Create a draft with attached files under a lowercase upload ID and GET it (200).
+// DELETE file A using the upload ID in capitals. Expect 404 and the not-found problem type.
+// GET the draft: unchanged. DELETE file A using the lowercase upload ID (204).
+// Backend docs: upload IDs are matched case-sensitively; only file IDs ignore case.
+test('Delete Documents-11: deleting a file using the upload ID in a different case returns 404', async ({
+  request
+}) => {
+  const { saved, uploadId, files } = await draftWithDocuments(request)
+  const response = await deleteDocument(
+    request,
+    uploadId.toUpperCase(),
+    files[0].fileId
+  )
+
+  await expectProblem(response, 404, problemTypes.notFound)
+  await expectUnchanged(request, saved)
+  await expectDeleted(await deleteDocument(request, uploadId, files[0].fileId))
+})
+
+// Create a draft with attached files and GET it (200).
+// DELETE file A using the invalid upload ID in the path. Expect 400 and the validation-error problem type.
+// GET the draft: unchanged.
+// Backend docs: invalid upload UUIDs, including shortened forms, return 400.
+for (const { testId, reason, pathId } of [
+  {
+    testId: 'Delete Documents-12',
+    reason: 'an upload ID in the path that is not a UUID',
+    pathId: 'upload-123'
+  },
+  {
+    testId: 'Delete Documents-13',
+    reason: 'a shortened UUID upload ID in the path',
+    pathId: '1-1-1-1-1'
+  }
+]) {
+  test(`${testId}: deleting a file with ${reason} returns 400`, async ({
+    request
+  }) => {
+    const { saved, files } = await draftWithDocuments(request)
+    const response = await deleteDocument(request, pathId, files[0].fileId)
 
     await expectProblem(response, 400, problemTypes.validation)
     await expectUnchanged(request, saved)

@@ -11,14 +11,13 @@ import {
   expectUnchanged,
   getAttachedDocuments,
   getNotification,
+  listed,
   otherOrganisationId,
   problemTypes,
   recordedDocumentSet,
   registerUpload,
   registeredUpload
 } from './documents.js'
-
-// FISB-248: POST /notifications/{id}/document-uploads registers a CDP Uploader session for a draft
 
 // The ID can be registered and used, which shows an earlier rejected request did not claim it.
 async function expectUploadIdFree(request, uploadId) {
@@ -66,20 +65,6 @@ test('Register Document Uploads-02: a notification can have several upload sessi
   )
 })
 
-// POST a vessel draft. Register a 100-character upload ID using letters, digits, dots,
-// underscores and hyphens. Expect 201, then record a file against it (201).
-test('Register Document Uploads-03: a 100-character upload ID using every allowed character type is accepted', async ({
-  request
-}) => {
-  const { id } = await createDraft(request)
-  const uploadId = `Az09._-${randomUUID()}`.padEnd(100, 'x')
-  expect(uploadId).toHaveLength(100)
-
-  const response = await registerUpload(request, id, uploadId)
-  expect(response.status()).toBe(201)
-  await recordedDocumentSet(request, uploadId, [completeFile()])
-})
-
 // POST a vessel draft and GET it (200).
 // Register a fresh upload ID with the invalid organisation or notification ID.
 // Expect 400 and the validation-error problem type. GET the draft: it is unchanged.
@@ -121,7 +106,13 @@ for (const { testId, reason, owner, notificationId } of [
 // POST a vessel draft and GET it (200).
 // Register the invalid upload ID. Expect 400 and the validation-error problem type.
 // GET the draft: it is unchanged.
+// Dev (revised): upload IDs must be UUIDs.
 for (const { testId, reason, uploadId } of [
+  {
+    testId: 'Register Document Uploads-03',
+    reason: 'an upload ID that is not a UUID',
+    uploadId: `Az09._-${randomUUID()}`
+  },
   {
     testId: 'Register Document Uploads-07',
     reason: 'no upload ID',
@@ -146,6 +137,16 @@ for (const { testId, reason, uploadId } of [
     testId: 'Register Document Uploads-11',
     reason: 'a 101-character upload ID',
     uploadId: randomUUID().padEnd(101, 'x')
+  },
+  {
+    testId: 'Register Document Uploads-17',
+    reason: 'a shortened UUID',
+    uploadId: '1-1-1-1-1'
+  },
+  {
+    testId: 'Register Document Uploads-18',
+    reason: 'a 24-character hexadecimal upload ID',
+    uploadId: '507f1f77bcf86cd799439011'
   }
 ]) {
   test(`${testId}: registering an upload with ${reason} returns 400`, async ({
@@ -252,4 +253,49 @@ test('Register Document Uploads-16: registering an upload ID that already has a 
     409,
     problemTypes.conflict
   )
+})
+
+// POST a vessel draft. Register an upload ID in capitals (201).
+// Record a complete file against the same capitalised ID (201).
+// GET documents: the file is listed with the upload ID exactly as registered, in capitals.
+// Backend docs: upload IDs are stored and matched case-sensitively.
+test('Register Document Uploads-19: an upload ID in capitals is kept exactly as registered', async ({
+  request
+}) => {
+  const { id } = await createDraft(request)
+  const uploadId = randomUUID().toUpperCase()
+  expect((await registerUpload(request, id, uploadId)).status()).toBe(201)
+
+  const file = completeFile()
+  await recordedDocumentSet(request, uploadId, [file])
+  expect(await getAttachedDocuments(request, id)).toEqual([
+    listed(uploadId, file)
+  ])
+})
+
+// POST two vessel drafts. Register an upload ID in capitals for the first (201),
+// then the same ID in lowercase for the second (201).
+// Record a file against each spelling (201 each).
+// GET documents for each draft: each lists only its own file, with its own spelling of the upload ID.
+// Backend docs: two spellings that differ only by case are different upload IDs.
+test('Register Document Uploads-20: the same upload ID in capitals and lowercase is two different uploads', async ({
+  request
+}) => {
+  const first = await createDraft(request)
+  const second = await createDraft(request)
+  const upper = randomUUID().toUpperCase()
+  const lower = upper.toLowerCase()
+  expect((await registerUpload(request, first.id, upper)).status()).toBe(201)
+  expect((await registerUpload(request, second.id, lower)).status()).toBe(201)
+
+  const firstFile = completeFile()
+  const secondFile = completeFile()
+  await recordedDocumentSet(request, upper, [firstFile])
+  await recordedDocumentSet(request, lower, [secondFile])
+  expect(await getAttachedDocuments(request, first.id)).toEqual([
+    listed(upper, firstFile)
+  ])
+  expect(await getAttachedDocuments(request, second.id)).toEqual([
+    listed(lower, secondFile)
+  ])
 })

@@ -2,8 +2,6 @@ import { randomUUID } from 'node:crypto'
 import { expect, test } from '@playwright/test'
 import { createNotification, organisationId } from './notifications.js'
 
-// FISB-248: supporting-document metadata routes (docs/document-api.md in trade-imports-fish-be)
-
 export const otherOrganisationId = 'test-org-other'
 export const problemTypes = {
   validation: 'https://api.cdp.defra.cloud/problems/validation-error',

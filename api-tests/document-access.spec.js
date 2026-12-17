@@ -21,9 +21,6 @@ import {
   unresolved
 } from './documents.js'
 
-// FISB-248: an organisation can only see and change the supporting documents on its own drafts,
-// and documents on one draft never appear on, or are changed through, another draft.
-
 const northQuay = 'test-org-north-quay-seafood'
 const southHarbour = 'test-org-south-harbour-fish'
 
