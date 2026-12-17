@@ -12,6 +12,9 @@ Feature: Confirmation page - import notification submitted
     And I am redirected to commodity details
     And I add commodity code "03019985", species "Rock cook" and weight "1"
     And I save and continue
+    And I am taken to Supporting documents
+    And I upload the supporting document "catch-certificate.pdf" and wait for it to be uploaded
+    And I save and continue
     And I am taken to review extracted information
     And I save and continue
     And I am on the declaration page

@@ -4,6 +4,12 @@ import { BasePage } from '#pages/base-page.js'
 
 const { Then } = createBdd(test)
 
+// Ends a scenario whose expected result is not yet agreed, so it stays visible as a failure until the question is answered
+Then('this check is unresolved: {string}', async ({ $testInfo }, question) => {
+  $testInfo.annotations.push({ type: 'unresolved', description: question })
+  throw new Error(`UNRESOLVED: ${question}`)
+})
+
 Then('the page heading is {string}', async ({ page }, heading) => {
   await expect(new BasePage(page).pageHeading()).toHaveText(heading)
 })

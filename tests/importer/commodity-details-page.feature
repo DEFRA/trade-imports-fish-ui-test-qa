@@ -46,7 +46,7 @@ Feature: Commodity details
       | 03019985 | Rock cook | <shown> |
     And the commodity entry fields are cleared
     When I save and continue
-    Then I am taken to review extracted information
+    Then I am taken to Supporting documents
 
     Examples:
       | weight | shown |
@@ -107,10 +107,10 @@ Feature: Commodity details
     And the commodity entry fields are cleared
 
 
-  Scenario: Commodity Details-08: Saving one commodity opens review and the saved row is displayed on return
+  Scenario: Commodity Details-08: Saving one commodity opens Supporting documents and the saved row is displayed on return
     Given I add commodity code "03019985", species "Rock cook" and weight "1"
     When I save and continue
-    Then I am taken to review extracted information
+    Then I am taken to Supporting documents
     When I reopen Commodity details by URL
     Then the commodity table shows:
       | code     | species   | weight |
@@ -125,10 +125,10 @@ Feature: Commodity details
       | 03019985 | Rock cook        | 1      |
       | 03019985 | Goldsinny-wrasse | 2      |
     When I save and continue
-    Then I am taken to review extracted information
+    Then I am taken to Supporting documents
 
 
-  Scenario: Commodity Details-10: Multiple commodity codes are displayed after saving and returning from review
+  Scenario: Commodity Details-10: Multiple commodity codes are displayed after saving and returning
     Given I add commodity code "03019985", species "Rock cook" and weight "1"
     And I add commodity code "03021400", species "Atlantic salmon" and weight "2"
     Then the commodity table shows:
@@ -136,7 +136,7 @@ Feature: Commodity details
       | 03019985 | Rock cook       | 1      |
       | 03021400 | Atlantic salmon | 2      |
     When I save and continue
-    Then I am taken to review extracted information
+    Then I am taken to Supporting documents
     When I reopen Commodity details by URL
     Then the commodity table shows:
       | code     | species         | weight |
@@ -147,15 +147,15 @@ Feature: Commodity details
   Scenario: Commodity Details-11: Adding another commodity after saving retains both rows
     Given I add commodity code "03019985", species "Rock cook" and weight "1"
     When I save and continue
-    Then I am taken to review extracted information
-    When I follow the Back link from review to Commodity details
+    Then I am taken to Supporting documents
+    When I follow the Back link from Supporting documents to Commodity details
     Then the commodity table shows:
       | code     | species   | weight |
       | 03019985 | Rock cook | 1      |
     When I add commodity code "03021400", species "Atlantic salmon" and weight "2"
     And I save and continue
-    Then I am taken to review extracted information
-    When I follow the Back link from review to Commodity details
+    Then I am taken to Supporting documents
+    When I follow the Back link from Supporting documents to Commodity details
     Then the commodity table shows:
       | code     | species         | weight |
       | 03019985 | Rock cook       | 1      |
@@ -170,14 +170,14 @@ Feature: Commodity details
       | code     | species          | weight |
       | 03019985 | Goldsinny-wrasse | 2      |
     When I save and continue
-    Then I am taken to review extracted information
+    Then I am taken to Supporting documents
     When I reopen Commodity details by URL
     Then the commodity table shows:
       | code     | species          | weight |
       | 03019985 | Goldsinny-wrasse | 2      |
 
 
-  Scenario: Commodity Details-13: Removing the only row blocks continuing to review
+  Scenario: Commodity Details-13: Removing the only row blocks continuing
     Given I add commodity code "03019985", species "Rock cook" and weight "1"
     When I remove commodity code "03019985" with species "Rock cook"
     Then the commodity row count is 0
@@ -223,14 +223,14 @@ Feature: Commodity details
       | 03024100 | Atlantic herring      | 12.345   |
       | 03024200 | European anchovy      | 0.1      |
     When I save and continue
-    Then I am taken to review extracted information
+    Then I am taken to Supporting documents
 
 
   Scenario: Commodity Details-15: A removed commodity reappears after going back without saving
     Given I add commodity code "03019985", species "Rock cook" and weight "1"
     And I add commodity code "03021400", species "Atlantic salmon" and weight "2"
     When I save and continue
-    Then I am taken to review extracted information
+    Then I am taken to Supporting documents
     When I reopen Commodity details by URL
     Then the commodity table shows:
       | code     | species         | weight |
@@ -260,4 +260,4 @@ Feature: Commodity details
     When I clear the commodity entry fields
     Then the commodity entry fields are cleared
     When I save and continue
-    Then I am taken to review extracted information
+    Then I am taken to Supporting documents

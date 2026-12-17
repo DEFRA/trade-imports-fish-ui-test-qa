@@ -13,6 +13,9 @@ Feature: Review extracted information
 
   Scenario: Review Extracted Information-01: The review page shows a saved commodity
     Given I add commodity code "03019985", species "Rock cook" and weight "1"
+    And I save and continue
+    And I am taken to Supporting documents
+    And I upload the supporting document "catch-certificate.pdf" and wait for it to be uploaded
     When I save and continue
     Then I am taken to review extracted information
     And the review commodity table shows:
@@ -23,6 +26,9 @@ Feature: Review extracted information
     Given I add commodity code "03021400", species "Atlantic salmon" and weight "2.123"
     And I add commodity code "03019985", species "Rock cook" and weight "1"
     And I add commodity code "03019985", species "Goldsinny-wrasse" and weight "3"
+    And I save and continue
+    And I am taken to Supporting documents
+    And I upload the supporting document "catch-certificate.pdf" and wait for it to be uploaded
     When I save and continue
     Then I am taken to review extracted information
     And the review commodity table shows:
@@ -33,6 +39,9 @@ Feature: Review extracted information
 
   Scenario: Review Extracted Information-03: The review page shows a weight with three decimal places exactly as saved
     Given I add commodity code "03019985", species "Rock cook" and weight "1.123"
+    And I save and continue
+    And I am taken to Supporting documents
+    And I upload the supporting document "catch-certificate.pdf" and wait for it to be uploaded
     When I save and continue
     Then I am taken to review extracted information
     And the review commodity table shows:
@@ -41,6 +50,9 @@ Feature: Review extracted information
 
   Scenario: Review Extracted Information-04: Selecting Change opens Commodity details
     Given I add commodity code "03019985", species "Rock cook" and weight "1"
+    And I save and continue
+    And I am taken to Supporting documents
+    And I upload the supporting document "catch-certificate.pdf" and wait for it to be uploaded
     And I save and continue
     And I am taken to review extracted information
     When I select Change for the commodity details
@@ -52,6 +64,9 @@ Feature: Review extracted information
   Scenario: Review Extracted Information-05: Changing commodities from the review page updates the review table
     Given I add commodity code "03019985", species "Rock cook" and weight "1"
     And I add commodity code "03021400", species "Atlantic salmon" and weight "2"
+    And I save and continue
+    And I am taken to Supporting documents
+    And I upload the supporting document "catch-certificate.pdf" and wait for it to be uploaded
     And I save and continue
     And I am taken to review extracted information
     And the review commodity table shows:
@@ -74,6 +89,9 @@ Feature: Review extracted information
     Given I add commodity code "03019985", species "Rock cook" and weight "1"
     And I add commodity code "03021400", species "Atlantic salmon" and weight "2"
     And I save and continue
+    And I am taken to Supporting documents
+    And I upload the supporting document "catch-certificate.pdf" and wait for it to be uploaded
+    And I save and continue
     And I am taken to review extracted information
     When I select Change for the commodity details
     And I remove commodity code "03019985" with species "Rock cook"
@@ -84,3 +102,15 @@ Feature: Review extracted information
       | code     | species         | weight |
       | 03019985 | Rock cook       | 1      |
       | 03021400 | Atlantic salmon | 2      |
+
+  Scenario: Review Extracted Information-07: The Back link returns to Supporting documents with the uploaded document listed
+    Given I add commodity code "03019985", species "Rock cook" and weight "1"
+    And I save and continue
+    And I am taken to Supporting documents
+    And I upload the supporting document "catch-certificate.pdf" and wait for it to be uploaded
+    And I save and continue
+    And I am taken to review extracted information
+    When I follow the Back link from review to Supporting documents
+    Then I am taken to Supporting documents
+    And the documents listed are "catch-certificate.pdf"
+    And the documents "catch-certificate.pdf" are uploaded

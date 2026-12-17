@@ -72,14 +72,6 @@ When('I follow the Back link to Consignment details', async ({ page }) => {
 })
 
 When(
-  'I follow the Back link from review to Commodity details',
-  async ({ page }) => {
-    await page.getByRole('link', { name: 'Back', exact: true }).click()
-    await expect(page).toHaveURL(/\/notification\/commodity-details$/)
-  }
-)
-
-When(
   'I remove commodity code {string} with species {string}',
   async ({ page }, code, species) => {
     await new CommodityDetailsPage(page)
