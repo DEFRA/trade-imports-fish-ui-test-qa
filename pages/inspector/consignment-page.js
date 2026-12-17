@@ -22,12 +22,138 @@ export class ConsignmentPage extends BasePage {
       .first()
   }
 
+  arrivalTimingTag() {
+    return this.page
+      .getByLabel('Arrival urgency and risk indicators')
+      .locator('.govuk-tag:not(.inspection-overview__risk-tag)')
+  }
+
+  riskTags() {
+    return this.page
+      .getByLabel('Arrival urgency and risk indicators')
+      .locator('.inspection-overview__risk-tag')
+  }
+
+  summaryCard(label) {
+    return this.page.locator('.inspection-overview__summary-card').filter({
+      has: this.page
+        .locator('.inspection-overview__summary-label')
+        .getByText(label, { exact: true })
+    })
+  }
+
+  summaryLabels() {
+    return this.page.locator(
+      '.inspection-overview__summary-card .inspection-overview__summary-label'
+    )
+  }
+
+  summaryValue(label) {
+    return this.summaryCard(label).locator('.govuk-heading-m')
+  }
+
+  summaryDetail(label) {
+    return this.summaryCard(label).locator(
+      'p.govuk-body:not(.inspection-overview__summary-label)'
+    )
+  }
+
+  sectionHeading(name) {
+    return this.page.getByRole('heading', { level: 2, name, exact: true })
+  }
+
+  documentInsightsWarning() {
+    return this.page.locator('.inspection-overview__warning-text')
+  }
+
   recentChanges() {
     return this.page.locator('section[aria-labelledby="recent-change-heading"]')
   }
 
+  documentInsights() {
+    return this.page.locator(
+      'section[aria-labelledby="documents-insights-heading"]'
+    )
+  }
+
+  documentInsightRows() {
+    return this.documentInsights().locator('tbody tr')
+  }
+
+  documentInsightCells(row) {
+    return row.locator('th, td')
+  }
+
+  riskFlagsPanel() {
+    return this.documentInsights().getByRole('heading', {
+      name: 'Potential risk flags',
+      exact: true
+    })
+  }
+
+  // Each flag has a decorative "!" icon before its text
+  riskFlags() {
+    return this.documentInsights().locator(
+      '.inspection-case__risk-list li > span:not(.inspection-case__risk-icon)'
+    )
+  }
+
+  weightComparison() {
+    return this.page.locator('section[aria-labelledby="weight-heading"]')
+  }
+
+  weightComparisonSummary() {
+    return this.weightComparison().locator(':scope > p.govuk-body')
+  }
+
+  weightComparisonColumns() {
+    return this.weightComparison().locator('thead th')
+  }
+
+  // Each commodity code spans its species rows and a subtotal row, so the code
+  // is carried down to every row and the subtotal row is labelled "Total"
+  async weightComparisonRows() {
+    return this.weightComparison()
+      .locator('tbody')
+      .evaluateAll((groups) =>
+        groups.flatMap((group) => {
+          const code = group
+            .querySelector('th[scope="rowgroup"]')
+            .textContent.trim()
+          return [...group.querySelectorAll('tr')].map((row) => {
+            const weights = [...row.querySelectorAll('td')].map((cell) =>
+              cell.textContent.trim()
+            )
+            const species = row.querySelector(
+              '.inspection-overview__comparison-species'
+            )
+            return [
+              code,
+              species ? species.textContent.trim() : 'Total',
+              ...weights
+            ]
+          })
+        })
+      )
+  }
+
   evidenceSection() {
     return this.page.locator('section[aria-labelledby="evidence-heading"]')
+  }
+
+  evidenceLinks(evidenceType) {
+    return this.evidenceSection()
+      .locator('.govuk-summary-list__row')
+      .filter({
+        has: this.page
+          .locator('.govuk-summary-list__key')
+          .getByText(evidenceType, { exact: true })
+      })
+      .getByRole('link')
+  }
+
+  catchCertificateLink(id) {
+    return this.evidenceSection().getByRole('link', { name: id, exact: true })
   }
 
   actionsGroup() {
