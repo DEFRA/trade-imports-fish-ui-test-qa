@@ -459,7 +459,8 @@ Then(
   'the document {string} is shown as {string}',
   async ({ page }, name, status) => {
     await expect(new SupportingDocumentsPage(page).statusTag(name)).toHaveText(
-      status
+      status,
+      uploadTimeout
     )
   }
 )

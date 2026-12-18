@@ -93,19 +93,19 @@ Feature: Supporting documents
     And the "Document name" column is sorted "descending"
 
 
-  # SD-08, FISB-78 AC6
+  # SD-08, FISB-78 AC6. Q17 (BA): the default order is upload time, then selection order, including within the same minute
   Scenario: Supporting Documents-08: Documents can be sorted by upload date and time and the order reversed
     Given I choose the file "first-upload.pdf"
     And the documents "first-upload.pdf" are uploaded
     And I choose the file "second-upload.pdf"
     And the documents "second-upload.pdf" are uploaded
+    Then the documents are listed in the order "first-upload.pdf | second-upload.pdf"
     When I sort the documents by "Date uploaded"
     Then the documents are listed in the order "first-upload.pdf | second-upload.pdf"
     And the "Date uploaded" column is sorted "ascending"
     When I sort the documents by "Date uploaded"
     Then the documents are listed in the order "second-upload.pdf | first-upload.pdf"
     And the "Date uploaded" column is sorted "descending"
-    And this check is unresolved: "Q17 The sort order for documents uploaded in the same minute, and the default order, are not confirmed"
 
 
   # SD-09, FISB-78 AC6. Needs a Failed row (FISB-56). The status order is not agreed (Q17)
@@ -183,7 +183,7 @@ Feature: Supporting documents
     Then the document "catch-certificate.pdf" becomes Uploaded without reloading the page
 
 
-  # SD-14, FISB-78 AC9
+  # SD-14, FISB-78 AC9. Q14 (BA): the extraction summary, Review extracted information, comes next
   Scenario: Supporting Documents-15: With every document uploaded, Save and continue moves on and Back still lists them
     Given I choose the files "catch-certificate.pdf | processing-statement.jpg" at once
     And the documents "catch-certificate.pdf | processing-statement.jpg" are uploaded
@@ -192,7 +192,6 @@ Feature: Supporting documents
     When I follow the Back link from review to Supporting documents
     Then the documents listed are "catch-certificate.pdf | processing-statement.jpg"
     And the documents "catch-certificate.pdf | processing-statement.jpg" are uploaded
-    And this check is unresolved: "Q14 The page after Supporting documents is not confirmed; the FE currently goes to Review extracted information"
 
 
   # SD-15, FISB-78 Technical Note
@@ -210,19 +209,13 @@ Feature: Supporting documents
     Then the documents "just-under-10mb.pdf" are uploaded
 
 
-  # SD-16, FISB-78 AC1 limits; FISB-79 Too large ("exceeds" against "must be smaller than"). Records what
-  # happens, then stays unresolved. 10,485,760 bytes is 10MB if MB means 1,048,576 bytes
-  Scenario Outline: Supporting Documents-18: A file of exactly <size>
+  # SD-16, FISB-78 AC1 limits. Q2 (BA): 10MB means 10,000,000 bytes and a file of exactly 10MB is allowed.
+  # 10MiB (10,485,760 bytes) is over the limit and is covered by SD-25
+  Scenario: Supporting Documents-18: A file of exactly 10MB (10,000,000 bytes) is uploaded
     Given I choose these files at once:
-      | name   | kind   |
-      | <name> | <kind> |
-    Then the document "<name>" is listed
-    And this check is unresolved: "FISB-79 Q2 Whether a file of exactly 10MB is accepted, and whether 10MB means 10,000,000 or 10,485,760 bytes, is not confirmed"
-
-    Examples:
-      | size                     | kind          | name              |
-      | 10MB (10,000,000 bytes)  | exactly 10MB  | exactly-10mb.pdf  |
-      | 10MiB (10,485,760 bytes) | exactly 10MiB | exactly-10mib.pdf |
+      | name             | kind         |
+      | exactly-10mb.pdf | exactly 10MB |
+    Then the documents "exactly-10mb.pdf" are uploaded
 
 
   # SD-17, FISB-78 AC11
@@ -271,6 +264,7 @@ Feature: Supporting documents
   # ---------------------------------------------------------------------------------------------------
 
   # FV-01, FISB-79 Virus; FISB-56 Show failed file and Technical Note (Defra message, no open or preview).
+  # Q1 (BA): a virus file is a Failed row and the importer is told only that it failed, not why.
   # Locally the mock scanner rejects any file with "virus" in its name. On CDP it needs the EICAR test file, which needs approval (Q9).
   Scenario: Supporting Documents-23: A file with a virus is not attached and the message does not mention a virus
     Given I choose the file "virus-catch-certificate.pdf"
@@ -281,7 +275,6 @@ Feature: Supporting documents
     And the failed document "virus-catch-certificate.pdf" shows its name, date and time, a reason and a Remove button, with no link or preview
     When I save and continue
     Then I remain on Supporting documents with an error summary and an inline error
-    And this check is unresolved: "FISB-79 Q1 FISB-79 says a virus file is not shown back to the importer, but FISB-56 shows it as a Failed row; BA to confirm"
 
 
   # FV-02, FISB-79 Empty; FISB-56 Show failed file
@@ -310,6 +303,7 @@ Feature: Supporting documents
     Examples:
       | size                  | name               |
       | just over 10MB        | just-over-10mb.pdf |
+      | exactly 10MiB         | exactly-10mib.pdf  |
       | much larger than 10MB | much-larger.pdf    |
       | over 100MB            | over-100mb.pdf     |
 
@@ -339,13 +333,16 @@ Feature: Supporting documents
     Then the documents "UPPER-CASE.PDF | UPPER-CASE.JPEG | UPPER-CASE.PNG" are uploaded
 
 
-  # FISB-79 Invalid type and Out of Scope (contents not matching the extension). Records what happens, then stays unresolved
-  Scenario: Supporting Documents-41: A text file renamed as a PDF
+  # FISB-79 Invalid type. Q4 (BA): files are checked by their content, not just the extension. The reason wording
+  # is not agreed, so it is not asserted. The FE docs say CDP's detected type is not enforced, so this fails until it is
+  Scenario: Supporting Documents-41: A text file renamed as a PDF fails and is not attached
     Given I choose these files at once:
-      | name             | kind                 |
+      | name              | kind                |
       | disguised-pdf.pdf | text renamed as PDF |
     Then the document "disguised-pdf.pdf" is listed
-    And this check is unresolved: "FISB-79 Q4 Whether a file whose contents do not match its extension should be accepted is not confirmed"
+    And the document "disguised-pdf.pdf" is shown as "Failed"
+    When I save and continue
+    Then I remain on Supporting documents with an error summary and an inline error
 
 
   # FV-05, FISB-79 Upload failed; FISB-56 Show a file that could not be uploaded (interrupted upload)
@@ -485,7 +482,8 @@ Feature: Supporting documents
     And this check is unresolved: "Q23 Which error is shown when nothing is uploaded and a file is still uploading is not confirmed"
 
 
-  # FL-06, FISB-78 AC10 with FISB-56
+  # FL-06, FISB-78 AC10 with FISB-56. Q24 (BA): there is no separate error for when every file has failed; the
+  # individual failures are enough and continuing is blocked as with any failed file (SD-32)
   Scenario: Supporting Documents-36: Continuing when the only documents have failed
     Given I choose these files at once:
       | name           | kind  |
@@ -495,7 +493,7 @@ Feature: Supporting documents
       | empty-file.pdf | Failed | The selected file is empty |
     When I save and continue
     Then I remain on Supporting documents with an error summary and an inline error
-    And this check is unresolved: "Q24 Which error is shown when the only documents have failed is not confirmed"
+    And the documents listed are "empty-file.pdf"
 
 
   # ---------------------------------------------------------------------------------------------------
@@ -510,9 +508,9 @@ Feature: Supporting documents
     When I choose a selection of 10 valid and 10 invalid files named "mixed"
     Then each file in the "mixed" selection is shown with its expected status and reason
     And the failed files in the "mixed" selection are tagged differently from the uploaded ones
+    And the uploaded documents count says "10 documents uploaded"
     When I save and continue
     Then I remain on Supporting documents with an error summary and an inline error
-    And this check is unresolved: "Q10 What the uploaded documents count shows when some files have failed is not confirmed"
 
 
   # CB-02, FISB-56 Clear failed file, Do not show failed files; FISB-78 AC5, AC7, AC9.
@@ -523,12 +521,12 @@ Feature: Supporting documents
     When I remove every failed file in the "mixed" selection
     Then only the valid files in the "mixed" selection are listed
     And each document noted earlier is still uploaded with the same date and time
+    And the uploaded documents count says "10 documents uploaded"
     When I save and continue
     Then I am taken to review extracted information
     When I follow the Back link from review to Supporting documents
     Then only the valid files in the "mixed" selection are listed
     And each document noted earlier is still uploaded with the same date and time
-    And this check is unresolved: "Q10 and Q14 The count with failed files, and the page after Supporting documents, are not confirmed"
 
 
   # CB-03, FISB-78 AC4; FISB-79 Check independently; FISB-56 Do not show failed files.
