@@ -1,9 +1,10 @@
 @importer
 Feature: Supporting documents
 
-  # FISB-78 Manage supporting documents. Unbuilt FISB-56 and FISB-79 scenarios are written but commented out
-  # until those stories are on the FE branch under test. Scenarios ending with "this check is unresolved"
-  # fail on purpose with a message starting UNRESOLVED: until the open question is answered.
+  # FISB-78 Manage supporting documents, with FISB-79 (rejected files) and FISB-56 (failed files).
+  # FISB-79 and FISB-56 scenarios need the FE branch feature/FISB-79-upload-documents-validation, which includes FISB-56.
+  # Scenarios ending with "this check is unresolved" fail on purpose with a message starting UNRESOLVED:
+  # until the open question is answered.
 
   Background:
     Given I am signed in as "North Quay Importer"
@@ -107,24 +108,23 @@ Feature: Supporting documents
     And this check is unresolved: "Q17 The sort order for documents uploaded in the same minute, and the default order, are not confirmed"
 
 
-  # SD-09, FISB-78 AC6. Commented out: it needs a Failed row (FISB-56) and the status order is not agreed (Q17).
-  # Re-enable when FISB-56 is on the FE branch under test.
-  # Scenario: Supporting Documents-09: Documents can be sorted by status and the order reversed
-  #   Given I choose these files at once:
-  #     | name             | kind  |
-  #     | uploaded-one.pdf | valid |
-  #     | failed-one.pdf   | empty |
-  #   And these documents are shown with their status and a reason starting:
-  #     | name             | status   | reason                     |
-  #     | uploaded-one.pdf | Uploaded |                            |
-  #     | failed-one.pdf   | Failed   | The selected file is empty |
-  #   When I sort the documents by "Status"
-  #   Then the documents are listed in the order "failed-one.pdf | uploaded-one.pdf"
-  #   And the "Status" column is sorted "ascending"
-  #   When I sort the documents by "Status"
-  #   Then the documents are listed in the order "uploaded-one.pdf | failed-one.pdf"
-  #   And the "Status" column is sorted "descending"
-  #   And this check is unresolved: "Q17 The order in which statuses are sorted is not confirmed"
+  # SD-09, FISB-78 AC6. Needs a Failed row (FISB-56). The status order is not agreed (Q17)
+  Scenario: Supporting Documents-09: Documents can be sorted by status and the order reversed
+    Given I choose these files at once:
+      | name             | kind  |
+      | uploaded-one.pdf | valid |
+      | failed-one.pdf   | empty |
+    And these documents are shown with their status and a reason starting:
+      | name             | status   | reason                     |
+      | uploaded-one.pdf | Uploaded |                            |
+      | failed-one.pdf   | Failed   | The selected file is empty |
+    When I sort the documents by "Status"
+    Then the documents are listed in the order "failed-one.pdf | uploaded-one.pdf"
+    And the "Status" column is sorted "ascending"
+    When I sort the documents by "Status"
+    Then the documents are listed in the order "uploaded-one.pdf | failed-one.pdf"
+    And the "Status" column is sorted "descending"
+    And this check is unresolved: "Q17 The order in which statuses are sorted is not confirmed"
 
 
   # SD-10, FISB-78 AC7
@@ -210,13 +210,19 @@ Feature: Supporting documents
     Then the documents "just-under-10mb.pdf" are uploaded
 
 
-  # SD-16, FISB-78 AC1 limits and FISB-79 "exceeds"
-  Scenario: Supporting Documents-18: A file of exactly 10MB (10,000,000 bytes)
+  # SD-16, FISB-78 AC1 limits; FISB-79 Too large ("exceeds" against "must be smaller than"). Records what
+  # happens, then stays unresolved. 10,485,760 bytes is 10MB if MB means 1,048,576 bytes
+  Scenario Outline: Supporting Documents-18: A file of exactly <size>
     Given I choose these files at once:
-      | name             | kind         |
-      | exactly-10mb.pdf | exactly 10MB |
-    Then the document "exactly-10mb.pdf" is listed
-    And this check is unresolved: "Q15 Whether a file of exactly 10,000,000 bytes is accepted is not confirmed"
+      | name   | kind   |
+      | <name> | <kind> |
+    Then the document "<name>" is listed
+    And this check is unresolved: "FISB-79 Q2 Whether a file of exactly 10MB is accepted, and whether 10MB means 10,000,000 or 10,485,760 bytes, is not confirmed"
+
+    Examples:
+      | size                     | kind          | name              |
+      | 10MB (10,000,000 bytes)  | exactly 10MB  | exactly-10mb.pdf  |
+      | 10MiB (10,485,760 bytes) | exactly 10MiB | exactly-10mib.pdf |
 
 
   # SD-17, FISB-78 AC11
@@ -261,236 +267,276 @@ Feature: Supporting documents
 
 
   # ---------------------------------------------------------------------------------------------------
-  # FISB-79 rejection rules. Commented out: FISB-79 is not built.
-  # Re-enable each scenario when FISB-79 (and FISB-56, where noted) is on the FE branch under test.
+  # FISB-79 rejection rules, shown as FISB-56 failed rows
   # ---------------------------------------------------------------------------------------------------
 
-  # FV-01, FISB-79 Virus and FISB-56 Technical Note. Commented out: FISB-79 not built.
-  # Locally the mock scanner rejects any file with "virus" in its name. On CDP it needs the EICAR test file, which needs approval.
-  # Scenario: Supporting Documents-23: A file with a virus is not attached and the message does not mention a virus
-  #   Given I choose the file "virus-catch-certificate.pdf"
-  #   Then the Supporting documents page says "This file could not be uploaded. Try a different file, or contact us if this keeps happening"
-  #   And the message for "virus-catch-certificate.pdf" does not mention a virus
-  #   When I save and continue
-  #   Then I remain on Supporting documents with an error summary and an inline error
-  #   And this check is unresolved: "Q5 Whether a file rejected for a virus is shown as a row is not confirmed"
+  # FV-01, FISB-79 Virus; FISB-56 Show failed file and Technical Note (Defra message, no open or preview).
+  # Locally the mock scanner rejects any file with "virus" in its name. On CDP it needs the EICAR test file, which needs approval (Q9).
+  Scenario: Supporting Documents-23: A file with a virus is not attached and the message does not mention a virus
+    Given I choose the file "virus-catch-certificate.pdf"
+    Then these documents are shown with their status and a reason starting:
+      | name                        | status | reason                                                                                |
+      | virus-catch-certificate.pdf | Failed | This file could not be uploaded. Try a different file, or contact us if this keeps happening |
+    And the message for "virus-catch-certificate.pdf" does not mention a virus
+    And the failed document "virus-catch-certificate.pdf" shows its name, date and time, a reason and a Remove button, with no link or preview
+    When I save and continue
+    Then I remain on Supporting documents with an error summary and an inline error
+    And this check is unresolved: "FISB-79 Q1 FISB-79 says a virus file is not shown back to the importer, but FISB-56 shows it as a Failed row; BA to confirm"
 
 
-  # FV-02, FISB-79 Empty and FISB-56 Show failed file. Commented out: FISB-79 not built
-  # Scenario: Supporting Documents-24: An empty file fails with a reason and is not attached
-  #   Given I choose these files at once:
-  #     | name           | kind  |
-  #     | empty-file.pdf | empty |
-  #   Then these documents are shown with their status and a reason starting:
-  #     | name           | status | reason                     |
-  #     | empty-file.pdf | Failed | The selected file is empty |
-  #   When I save and continue
-  #   Then I remain on Supporting documents with an error summary and an inline error
+  # FV-02, FISB-79 Empty; FISB-56 Show failed file
+  Scenario: Supporting Documents-24: An empty file fails with a reason and is not attached
+    Given I choose these files at once:
+      | name           | kind  |
+      | empty-file.pdf | empty |
+    Then these documents are shown with their status and a reason starting:
+      | name           | status | reason                     |
+      | empty-file.pdf | Failed | The selected file is empty |
+    When I save and continue
+    Then I remain on Supporting documents with an error summary and an inline error
 
 
-  # FV-03, FISB-79 Too large. Commented out: FISB-79 not built
-  # Scenario Outline: Supporting Documents-25: A file <size> fails with a reason and is not attached
-  #   Given I choose these files at once:
-  #     | name   | kind   |
-  #     | <name> | <size> |
-  #   Then these documents are shown with their status and a reason starting:
-  #     | name   | status | reason                                      |
-  #     | <name> | Failed | The selected file must be smaller than 10MB |
-  #   When I save and continue
-  #   Then I remain on Supporting documents with an error summary and an inline error
-  #
-  #   Examples:
-  #     | size                  | name               |
-  #     | just over 10MB        | just-over-10mb.pdf |
-  #     | much larger than 10MB | much-larger.pdf    |
+  # FV-03, FISB-79 Too large. Over 100MB shows the configured 10MB limit reached the uploader, not its 100MB default
+  Scenario Outline: Supporting Documents-25: A file <size> fails with a reason and is not attached
+    Given I choose these files at once:
+      | name   | kind   |
+      | <name> | <size> |
+    Then these documents are shown with their status and a reason starting:
+      | name   | status | reason                                      |
+      | <name> | Failed | The selected file must be smaller than 10MB |
+    When I save and continue
+    Then I remain on Supporting documents with an error summary and an inline error
+
+    Examples:
+      | size                  | name               |
+      | just over 10MB        | just-over-10mb.pdf |
+      | much larger than 10MB | much-larger.pdf    |
+      | over 100MB            | over-100mb.pdf     |
 
 
-  # FV-04, FISB-79 Invalid type. Commented out: FISB-79 not built
-  # Scenario: Supporting Documents-26: A file of a type that is not accepted fails with a reason and is not attached
-  #   Given I choose these files at once:
-  #     | name      | kind       |
-  #     | notes.txt | wrong type |
-  #   Then these documents are shown with their status and a reason starting:
-  #     | name      | status | reason                      |
-  #     | notes.txt | Failed | The selected file must be a |
-  #   When I save and continue
-  #   Then I remain on Supporting documents with an error summary and an inline error
-  #   And this check is unresolved: "Q19 The full wording of the accepted file types in the message is not confirmed"
+  # FV-04, FISB-79 Invalid type. The message is "The selected file must be a" followed by the configured
+  # types, which the guidance shows as "PDF, JPEG or PNG" (SD-01)
+  Scenario Outline: Supporting Documents-26: A <type> file is not an accepted type, fails with a reason and is not attached
+    Given I choose these files at once:
+      | name   | kind       |
+      | <name> | wrong type |
+    Then these documents are shown with their status and a reason starting:
+      | name   | status | reason                                       |
+      | <name> | Failed | The selected file must be a PDF, JPEG or PNG |
+    When I save and continue
+    Then I remain on Supporting documents with an error summary and an inline error
+
+    Examples:
+      | type | name       |
+      | TXT  | notes.txt  |
+      | DOCX | letter.docx |
+      | GIF  | photo.gif  |
 
 
-  # FV-05, FISB-79 Upload failed and FISB-56 Could not be uploaded. Commented out: FISB-56 and FISB-79 not built
-  # Scenario: Supporting Documents-27: An interrupted upload fails with a reason and is not attached
-  #   Given I choose the file "interrupted.pdf" and the upload is interrupted
-  #   Then the Supporting documents page says "The selected file could not be uploaded – try again"
-  #   When I save and continue
-  #   Then I remain on Supporting documents with an error summary and an inline error
+  # FISB-79 Invalid type. Upper-case extensions of accepted types are accepted. JPG is already covered by SD-03
+  Scenario: Supporting Documents-40: Accepted types with upper-case extensions are uploaded
+    When I choose the files "UPPER-CASE.PDF | UPPER-CASE.JPEG | UPPER-CASE.PNG" at once
+    Then the documents "UPPER-CASE.PDF | UPPER-CASE.JPEG | UPPER-CASE.PNG" are uploaded
 
 
-  # FV-06, FISB-79 Refuse selection and FISB-56 Refused selection. Commented out: FISB-79 not built
-  # Scenario: Supporting Documents-28: A selection of more than 20 files is refused before anything is uploaded
-  #   When I select 21 valid files named "too-many" at once
-  #   Then the error summary and inline error mention the maximum of 20 files
-  #   And no documents are listed
-  #   And nothing was sent to the uploader
+  # FISB-79 Invalid type and Out of Scope (contents not matching the extension). Records what happens, then stays unresolved
+  Scenario: Supporting Documents-41: A text file renamed as a PDF
+    Given I choose these files at once:
+      | name             | kind                 |
+      | disguised-pdf.pdf | text renamed as PDF |
+    Then the document "disguised-pdf.pdf" is listed
+    And this check is unresolved: "FISB-79 Q4 Whether a file whose contents do not match its extension should be accepted is not confirmed"
 
 
-  # FV-07, FISB-79 Check independently and FISB-56 Show failed file, Distinguish. Commented out: FISB-56 and FISB-79 not built
-  # Scenario: Supporting Documents-29: In a mixed selection only the invalid files fail, and failed rows are distinguishable
-  #   Given I choose these files at once:
-  #     | name                  | kind           |
-  #     | valid-certificate.pdf | valid          |
-  #     | empty-file.pdf        | empty          |
-  #     | too-large.pdf         | just over 10MB |
-  #     | notes.txt             | wrong type     |
-  #   Then these documents are shown with their status and a reason starting:
-  #     | name                  | status   | reason                                      |
-  #     | valid-certificate.pdf | Uploaded |                                             |
-  #     | empty-file.pdf        | Failed   | The selected file is empty                  |
-  #     | too-large.pdf         | Failed   | The selected file must be smaller than 10MB |
-  #     | notes.txt             | Failed   | The selected file must be a                 |
-  #   And the failed document "empty-file.pdf" shows its name, date and time, a reason and a Remove button, with no link or preview
-  #   And the failed document "too-large.pdf" shows its name, date and time, a reason and a Remove button, with no link or preview
-  #   And the failed document "notes.txt" shows its name, date and time, a reason and a Remove button, with no link or preview
-  #   And the status tags for "valid-certificate.pdf" and "empty-file.pdf" differ in text and colour
+  # FV-05, FISB-79 Upload failed; FISB-56 Show a file that could not be uploaded (interrupted upload)
+  Scenario: Supporting Documents-27: An interrupted upload fails with a reason and is not attached
+    Given I choose the file "interrupted.pdf" and the upload is interrupted
+    Then the Supporting documents page says "The selected file could not be uploaded – try again"
+    When I save and continue
+    Then I remain on Supporting documents with an error summary and an inline error
+
+
+  # FV-06, FISB-79 Refuse selection; FISB-56 Show a refused selection. A valid selection afterwards still uploads
+  Scenario: Supporting Documents-28: A selection of more than 20 files is refused before anything is uploaded
+    When I select 21 valid files named "too-many" at once
+    Then the error summary and inline error mention the maximum of 20 files
+    And no documents are listed
+    And nothing was sent to the uploader
+    When I choose the file "after-refusal.pdf"
+    Then the documents "after-refusal.pdf" are uploaded
+
+
+  # FISB-79 Refuse selection; FISB-78 AC2 (drop zone)
+  Scenario: Supporting Documents-42: Dropping more than 20 files is refused before anything is uploaded
+    When I drop 21 valid files named "too-many-dropped" onto the file selector
+    Then the error summary and inline error mention the maximum of 20 files
+    And no documents are listed
+    And nothing was sent to the uploader
+
+
+  # FISB-79 Refuse selection. The AC does not mention JavaScript; the FE only enforces the limit with it (an "accepted gap"
+  # in the FE docs). Records what happens without JavaScript, then stays unresolved
+  Scenario: Supporting Documents-43: A selection of more than 20 files without JavaScript
+    When I upload 21 valid files named "too-many-no-js" at once with JavaScript turned off
+    Then the number of documents listed without JavaScript is recorded
+    And this check is unresolved: "FISB-79 Q3 The AC refuses over-limit selections, but without JavaScript the FE uploads them; PO or BA to confirm whether this gap is accepted"
+
+
+  # FV-07, FISB-79 Check independently; FISB-56 Show failed file, Distinguish
+  Scenario: Supporting Documents-29: In a mixed selection only the invalid files fail, and failed rows are distinguishable
+    Given I choose these files at once:
+      | name                  | kind           |
+      | valid-certificate.pdf | valid          |
+      | empty-file.pdf        | empty          |
+      | too-large.pdf         | just over 10MB |
+      | notes.txt             | wrong type     |
+    Then these documents are shown with their status and a reason starting:
+      | name                  | status   | reason                                      |
+      | valid-certificate.pdf | Uploaded |                                             |
+      | empty-file.pdf        | Failed   | The selected file is empty                  |
+      | too-large.pdf         | Failed   | The selected file must be smaller than 10MB |
+      | notes.txt             | Failed   | The selected file must be a                 |
+    And the failed document "empty-file.pdf" shows its name, date and time, a reason and a Remove button, with no link or preview
+    And the failed document "too-large.pdf" shows its name, date and time, a reason and a Remove button, with no link or preview
+    And the failed document "notes.txt" shows its name, date and time, a reason and a Remove button, with no link or preview
+    And the status tags for "valid-certificate.pdf" and "empty-file.pdf" differ in text and colour
 
 
   # ---------------------------------------------------------------------------------------------------
-  # FISB-56 failed files and recovery. Commented out: FISB-56 is not built.
-  # Re-enable each scenario when FISB-56 and FISB-79 are on the FE branch under test.
+  # FISB-56 failed files and recovery
   # ---------------------------------------------------------------------------------------------------
 
-  # FL-01, FISB-56 Clear failed file. Commented out: FISB-56 not built
-  # Scenario: Supporting Documents-30: Removing a failed document leaves the other documents unchanged
-  #   Given I choose these files at once:
-  #     | name           | kind  |
-  #     | valid-a.pdf    | valid |
-  #     | valid-b.png    | valid |
-  #     | empty-file.pdf | empty |
-  #   And these documents are shown with their status and a reason starting:
-  #     | name           | status   | reason                     |
-  #     | valid-a.pdf    | Uploaded |                            |
-  #     | valid-b.png    | Uploaded |                            |
-  #     | empty-file.pdf | Failed   | The selected file is empty |
-  #   And I note the date and time shown for each document
-  #   When I remove the document "empty-file.pdf"
-  #   Then the documents listed are "valid-a.pdf | valid-b.png"
-  #   And each document noted earlier is still uploaded with the same date and time
+  # FL-01, FISB-56 Clear failed file
+  Scenario: Supporting Documents-30: Removing a failed document leaves the other documents unchanged
+    Given I choose these files at once:
+      | name           | kind  |
+      | valid-a.pdf    | valid |
+      | valid-b.png    | valid |
+      | empty-file.pdf | empty |
+    And these documents are shown with their status and a reason starting:
+      | name           | status   | reason                     |
+      | valid-a.pdf    | Uploaded |                            |
+      | valid-b.png    | Uploaded |                            |
+      | empty-file.pdf | Failed   | The selected file is empty |
+    And I note the date and time shown for each document
+    When I remove the document "empty-file.pdf"
+    Then the documents listed are "valid-a.pdf | valid-b.png"
+    And each document noted earlier is still uploaded with the same date and time
 
 
-  # FL-02, FISB-56 Do not show failed files. Commented out: FISB-56 not built
-  # Scenario: Supporting Documents-31: Failed documents are not shown after leaving and returning
-  #   Given I choose these files at once:
-  #     | name           | kind  |
-  #     | valid-a.pdf    | valid |
-  #     | empty-file.pdf | empty |
-  #   And these documents are shown with their status and a reason starting:
-  #     | name           | status   | reason                     |
-  #     | valid-a.pdf    | Uploaded |                            |
-  #     | empty-file.pdf | Failed   | The selected file is empty |
-  #   And I note the date and time shown for each document
-  #   When I follow the Back link from Supporting documents to Commodity details
-  #   And I save and continue
-  #   Then I am taken to Supporting documents
-  #   And the documents listed are "valid-a.pdf"
-  #   And each document noted earlier is still uploaded with the same date and time
+  # FL-02, FISB-56 Do not show failed files
+  Scenario: Supporting Documents-31: Failed documents are not shown after leaving and returning
+    Given I choose these files at once:
+      | name           | kind  |
+      | valid-a.pdf    | valid |
+      | empty-file.pdf | empty |
+    And these documents are shown with their status and a reason starting:
+      | name           | status   | reason                     |
+      | valid-a.pdf    | Uploaded |                            |
+      | empty-file.pdf | Failed   | The selected file is empty |
+    And I note the date and time shown for each document
+    When I follow the Back link from Supporting documents to Commodity details
+    And I save and continue
+    Then I am taken to Supporting documents
+    And the documents listed are "valid-a.pdf"
+    And each document noted earlier is still uploaded with the same date and time
 
 
-  # FL-03, FISB-56 Prevent continuing. Commented out: FISB-56 not built. The error wording is not asserted
-  # Scenario: Supporting Documents-32: Continuing with a failed document listed is blocked
-  #   Given I choose these files at once:
-  #     | name           | kind  |
-  #     | valid-a.pdf    | valid |
-  #     | empty-file.pdf | empty |
-  #   And these documents are shown with their status and a reason starting:
-  #     | name           | status   | reason                     |
-  #     | valid-a.pdf    | Uploaded |                            |
-  #     | empty-file.pdf | Failed   | The selected file is empty |
-  #   When I save and continue
-  #   Then I remain on Supporting documents with an error summary and an inline error
-  #   And the documents listed are "valid-a.pdf | empty-file.pdf"
+  # FL-03, FISB-56 Prevent continuing. The error wording is not asserted
+  Scenario: Supporting Documents-32: Continuing with a failed document listed is blocked
+    Given I choose these files at once:
+      | name           | kind  |
+      | valid-a.pdf    | valid |
+      | empty-file.pdf | empty |
+    And these documents are shown with their status and a reason starting:
+      | name           | status   | reason                     |
+      | valid-a.pdf    | Uploaded |                            |
+      | empty-file.pdf | Failed   | The selected file is empty |
+    When I save and continue
+    Then I remain on Supporting documents with an error summary and an inline error
+    And the documents listed are "valid-a.pdf | empty-file.pdf"
 
 
-  # FL-04, FISB-56 Uploads unavailable. Commented out: FISB-56 not built, and there is no agreed way to make
-  # the uploader or scanner unavailable (local only). Re-enable when both are resolved.
+  # FL-04, FISB-56 Uploads unavailable. Commented out: there is no agreed way to make the uploader or scanner
+  # unavailable during a test. Re-enable when there is.
   # Scenario: Supporting Documents-33: When uploads are unavailable the importer is told to try again later and keeps their documents
   #   Given I choose the file "catch-certificate.pdf"
   #   And the documents "catch-certificate.pdf" are uploaded
   #   And this check is unresolved: "FL-04 There is no agreed way to make the uploader or scanner unavailable during a test"
 
 
-  # FL-05, FISB-56 Announce failures. Commented out: FISB-56 not built. Does not replace the manual screen reader check
-  # Scenario: Supporting Documents-34: A failed upload is announced with the file name
-  #   Given I choose these files at once:
-  #     | name           | kind  |
-  #     | empty-file.pdf | empty |
-  #   And these documents are shown with their status and a reason starting:
-  #     | name           | status | reason                     |
-  #     | empty-file.pdf | Failed | The selected file is empty |
-  #   Then the status announcement mentions "empty-file.pdf"
-  #   And this check is unresolved: "Live region: what is announced when a file fails is not confirmed"
+  # FL-05, FISB-56 Announce failures. Does not replace the manual screen reader check
+  Scenario: Supporting Documents-34: A failed upload is announced with the file name
+    Given I choose these files at once:
+      | name           | kind  |
+      | empty-file.pdf | empty |
+    And these documents are shown with their status and a reason starting:
+      | name           | status | reason                     |
+      | empty-file.pdf | Failed | The selected file is empty |
+    Then the status announcement mentions "empty-file.pdf"
+    And this check is unresolved: "Live region: what is announced when a file fails is not confirmed"
 
 
-  # FL-06, FISB-78 AC10 with FISB-56. Commented out: FISB-56 not built
-  # Scenario: Supporting Documents-35: Continuing with nothing uploaded and a file still uploading
-  #   Given I choose the file "catch-certificate.pdf" and its upload is still in progress
-  #   When I save and continue
-  #   Then I remain on Supporting documents with an error summary and an inline error
-  #   And this check is unresolved: "Q23 Which error is shown when nothing is uploaded and a file is still uploading is not confirmed"
+  # FL-06, FISB-78 AC10 with FISB-56
+  Scenario: Supporting Documents-35: Continuing with nothing uploaded and a file still uploading
+    Given I choose the file "catch-certificate.pdf" and its upload is still in progress
+    When I save and continue
+    Then I remain on Supporting documents with an error summary and an inline error
+    And this check is unresolved: "Q23 Which error is shown when nothing is uploaded and a file is still uploading is not confirmed"
 
 
-  # FL-06, FISB-78 AC10 with FISB-56. Commented out: FISB-56 not built
-  # Scenario: Supporting Documents-36: Continuing when the only documents have failed
-  #   Given I choose these files at once:
-  #     | name           | kind  |
-  #     | empty-file.pdf | empty |
-  #   And these documents are shown with their status and a reason starting:
-  #     | name           | status | reason                     |
-  #     | empty-file.pdf | Failed | The selected file is empty |
-  #   When I save and continue
-  #   Then I remain on Supporting documents with an error summary and an inline error
-  #   And this check is unresolved: "Q24 Which error is shown when the only documents have failed is not confirmed"
+  # FL-06, FISB-78 AC10 with FISB-56
+  Scenario: Supporting Documents-36: Continuing when the only documents have failed
+    Given I choose these files at once:
+      | name           | kind  |
+      | empty-file.pdf | empty |
+    And these documents are shown with their status and a reason starting:
+      | name           | status | reason                     |
+      | empty-file.pdf | Failed | The selected file is empty |
+    When I save and continue
+    Then I remain on Supporting documents with an error summary and an inline error
+    And this check is unresolved: "Q24 Which error is shown when the only documents have failed is not confirmed"
 
 
   # ---------------------------------------------------------------------------------------------------
-  # Combined mixed-state checks. Commented out: they need FISB-56 and FISB-79.
-  # Re-enable when both are on the FE branch under test.
+  # Combined mixed-state checks (FISB-56 and FISB-79)
   # Each mixed selection is 10 valid files (PDF, JPEG, PNG) and 10 invalid ones (4 empty, 3 just over 10MB,
-  # 3 wrong type), alternating. No virus file until Q5 is answered and EICAR use is approved.
+  # 3 wrong type), alternating. No virus file until FISB-79 Q1 is answered and EICAR use is approved (Q9).
   # ---------------------------------------------------------------------------------------------------
 
   # CB-01, FISB-78 AC2, AC3; FISB-79 Check independently, Empty, Too large, Invalid type; FISB-56 Show failed file,
-  # Distinguish, Prevent continuing. Commented out: FISB-56 and FISB-79 not built
-  # Scenario: Supporting Documents-37: 20 files, 10 valid and 10 invalid, each get the right status and continuing is blocked
-  #   When I choose a selection of 10 valid and 10 invalid files named "mixed"
-  #   Then each file in the "mixed" selection is shown with its expected status and reason
-  #   And the failed files in the "mixed" selection are tagged differently from the uploaded ones
-  #   When I save and continue
-  #   Then I remain on Supporting documents with an error summary and an inline error
-  #   And this check is unresolved: "Q10 What the uploaded documents count shows when some files have failed is not confirmed"
+  # Distinguish, Prevent continuing.
+  Scenario: Supporting Documents-37: 20 files, 10 valid and 10 invalid, each get the right status and continuing is blocked
+    When I choose a selection of 10 valid and 10 invalid files named "mixed"
+    Then each file in the "mixed" selection is shown with its expected status and reason
+    And the failed files in the "mixed" selection are tagged differently from the uploaded ones
+    When I save and continue
+    Then I remain on Supporting documents with an error summary and an inline error
+    And this check is unresolved: "Q10 What the uploaded documents count shows when some files have failed is not confirmed"
 
 
-  # CB-02, FISB-56 Clear failed file, Do not show failed files; FISB-78 AC5, AC7, AC9. Commented out: FISB-56 and FISB-79 not built
-  # Scenario: Supporting Documents-38: Removing the failed files from a mixed selection lets the importer continue with the valid ones
-  #   Given I choose a selection of 10 valid and 10 invalid files named "mixed"
-  #   And each file in the "mixed" selection is shown with its expected status and reason
-  #   And I note the date and time shown for each document
-  #   When I remove every failed file in the "mixed" selection
-  #   Then only the valid files in the "mixed" selection are listed
-  #   And each document noted earlier is still uploaded with the same date and time
-  #   When I save and continue
-  #   Then I am taken to review extracted information
-  #   When I follow the Back link from review to Supporting documents
-  #   Then only the valid files in the "mixed" selection are listed
-  #   And each document noted earlier is still uploaded with the same date and time
-  #   And this check is unresolved: "Q10 and Q14 The count with failed files, and the page after Supporting documents, are not confirmed"
+  # CB-02, FISB-56 Clear failed file, Do not show failed files; FISB-78 AC5, AC7, AC9.
+  Scenario: Supporting Documents-38: Removing the failed files from a mixed selection lets the importer continue with the valid ones
+    Given I choose a selection of 10 valid and 10 invalid files named "mixed"
+    And each file in the "mixed" selection is shown with its expected status and reason
+    And I note the date and time shown for each document
+    When I remove every failed file in the "mixed" selection
+    Then only the valid files in the "mixed" selection are listed
+    And each document noted earlier is still uploaded with the same date and time
+    When I save and continue
+    Then I am taken to review extracted information
+    When I follow the Back link from review to Supporting documents
+    Then only the valid files in the "mixed" selection are listed
+    And each document noted earlier is still uploaded with the same date and time
+    And this check is unresolved: "Q10 and Q14 The count with failed files, and the page after Supporting documents, are not confirmed"
 
 
-  # CB-03, FISB-78 AC4; FISB-79 Check independently; FISB-56 Do not show failed files. Commented out: FISB-56 and FISB-79 not built
-  # Scenario: Supporting Documents-39: A mixed second selection leaves the first selection unchanged
-  #   Given I choose 20 valid files named "first" at once
-  #   And all 20 documents listed are uploaded
-  #   And I note the date and time shown for each document
-  #   When I choose a selection of 10 valid and 10 invalid files named "second"
-  #   Then each file in the "second" selection is shown with its expected status and reason
-  #   And each document noted earlier is still uploaded with the same date and time
-  #   And the uploaded documents count says "30 documents uploaded"
+  # CB-03, FISB-78 AC4; FISB-79 Check independently; FISB-56 Do not show failed files.
+  Scenario: Supporting Documents-39: A mixed second selection leaves the first selection unchanged
+    Given I choose 20 valid files named "first" at once
+    And all 20 documents listed are uploaded
+    And I note the date and time shown for each document
+    When I choose a selection of 10 valid and 10 invalid files named "second"
+    Then each file in the "second" selection is shown with its expected status and reason
+    And each document noted earlier is still uploaded with the same date and time
+    And the uploaded documents count says "30 documents uploaded"

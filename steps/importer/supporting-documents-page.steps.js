@@ -12,6 +12,8 @@ import {
 const { Given, When, Then } = createBdd(test)
 
 const uploadTimeout = { timeout: SupportingDocumentsPage.uploadTimeout }
+// FISB-79 adds a visitId query string to the page URL
+const supportingDocumentsUrl = /\/notification\/upload-documents(\?.*)?$/
 const uploadedPattern = /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/
 const heldUploads = new WeakMap()
 const uploadsSent = new WeakMap()
@@ -135,6 +137,56 @@ When('I select these files at once:', async ({ page }, table) => {
 })
 
 When(
+  'I drop {int} valid files named {string} onto the file selector',
+  async ({ page }, count, prefix) => {
+    const details = new SupportingDocumentsPage(page)
+    await details.ready()
+    await watchUploads(details)
+    await details.dropFiles(documentFiles(count, prefix), {
+      waitForReturn: false
+    })
+  }
+)
+
+// Opens the same draft in a second browser with JavaScript turned off, signed in as the same user.
+// The Background needs JavaScript, so the @no-js tag cannot be used for the whole scenario.
+When(
+  'I upload {int} valid files named {string} at once with JavaScript turned off',
+  async ({ page, browser, tabs, $testInfo }, count, prefix) => {
+    allowForUploads($testInfo)
+    const { ignoreHTTPSErrors, proxy, viewport, userAgent } =
+      $testInfo.project.use
+    const context = await browser.newContext({
+      ignoreHTTPSErrors,
+      proxy,
+      viewport,
+      userAgent,
+      javaScriptEnabled: false,
+      storageState: await page.context().storageState()
+    })
+    const noScriptPage = await context.newPage()
+    tabs.noJavaScript = noScriptPage
+    await noScriptPage.goto(page.url())
+    await new SupportingDocumentsPage(noScriptPage).uploadWithoutJavaScript(
+      documentFiles(count, prefix)
+    )
+  }
+)
+
+Then(
+  'the number of documents listed without JavaScript is recorded',
+  async ({ tabs, $testInfo }) => {
+    const details = new SupportingDocumentsPage(tabs.noJavaScript)
+    const listed = await details.rows().count()
+    $testInfo.annotations.push({
+      type: 'documents listed without JavaScript',
+      description: String(listed)
+    })
+    await tabs.noJavaScript.context().close()
+  }
+)
+
+When(
   'I choose a selection of 10 valid and 10 invalid files named {string}',
   async ({ page, entered, $testInfo }, prefix) => {
     allowForUploads($testInfo, 2)
@@ -220,8 +272,14 @@ When(
   async ({ page }, name) => {
     const details = new SupportingDocumentsPage(page)
     await details.ready()
+    const supportingDocuments = page.url()
     await details.interruptNextUpload()
+    const failed = page.waitForEvent('requestfailed')
     await details.fileInput().setInputFiles(documentFile(name))
+    await failed
+    // The browser shows its own error page, so the importer goes back to Supporting documents
+    await page.waitForURL((url) => url.href.startsWith('chrome-error:'))
+    await page.goto(supportingDocuments)
   }
 )
 
@@ -237,7 +295,7 @@ When('I sort the documents by {string}', async ({ page }, column) => {
 
 When('I reopen Supporting documents by URL', async ({ page }) => {
   await new SupportingDocumentsPage(page).open()
-  await expect(page).toHaveURL(/\/notification\/upload-documents$/)
+  await expect(page).toHaveURL(supportingDocumentsUrl)
 })
 
 When(
@@ -252,7 +310,7 @@ When(
   'I follow the Back link from review to Supporting documents',
   async ({ page }) => {
     await page.getByRole('link', { name: 'Back', exact: true }).click()
-    await expect(page).toHaveURL(/\/notification\/upload-documents$/)
+    await expect(page).toHaveURL(supportingDocumentsUrl)
   }
 )
 
@@ -274,9 +332,16 @@ When(
     const details = new SupportingDocumentsPage(page)
     const fileNames = await details.fileNames().allTextContents()
     const dates = await details.uploadDates().allTextContents()
-    entered.shownDates = Object.fromEntries(
-      fileNames.map((name, index) => [name.trim(), dates[index].trim()])
-    )
+    entered.shownDates = {}
+    for (const [index, raw] of fileNames.entries()) {
+      const name = raw.trim()
+      // Only uploaded documents are expected to stay; failed ones are checked separately
+      if (
+        (await details.statusTag(name).textContent())?.trim() === 'Uploaded'
+      ) {
+        entered.shownDates[name] = dates[index].trim()
+      }
+    }
   }
 )
 
@@ -325,7 +390,7 @@ When(
 )
 
 Then('I am taken to Supporting documents', async ({ page }) => {
-  await expect(page).toHaveURL(/\/notification\/upload-documents$/)
+  await expect(page).toHaveURL(supportingDocumentsUrl)
   await expect(new SupportingDocumentsPage(page).pageHeading()).toHaveText(
     'Supporting documents'
   )

@@ -1,6 +1,27 @@
+import { mkdir, writeFile } from 'node:fs/promises'
+import path from 'node:path'
+import { test } from '@playwright/test'
 import { BasePage } from '../base-page.js'
 
 const seenStatusesKey = 'qaSeenUploadStatuses'
+
+// Playwright cannot pass a file held in memory above 50MB, so larger files are written to the test's output folder
+const largestInMemoryFile = 50 * 1024 * 1024
+
+async function inputFiles(files) {
+  if (files.every(({ buffer }) => buffer.length < largestInMemoryFile)) {
+    return files
+  }
+  const folder = test.info().outputPath('upload-files')
+  await mkdir(folder, { recursive: true })
+  return Promise.all(
+    files.map(async ({ name, buffer }) => {
+      const file = path.join(folder, name)
+      await writeFile(file, buffer)
+      return file
+    })
+  )
+}
 
 export class SupportingDocumentsPage extends BasePage {
   static path = '/notification/upload-documents'
@@ -157,17 +178,18 @@ export class SupportingDocumentsPage extends BasePage {
   async chooseFiles(files) {
     await this.ready()
     const returned = this.waitForReturnFromUploader()
-    await this.fileInput().setInputFiles(files)
+    await this.fileInput().setInputFiles(await inputFiles(files))
     await returned
   }
 
   // For selections that may be refused before anything is sent to the uploader
   async selectFiles(files) {
     await this.ready()
-    await this.fileInput().setInputFiles(files)
+    await this.fileInput().setInputFiles(await inputFiles(files))
   }
 
-  async dropFiles(files) {
+  // waitForReturn: false is for drops that may be refused before anything is sent to the uploader
+  async dropFiles(files, { waitForReturn = true } = {}) {
     await this.ready()
     const dataTransfer = await this.fileSelector().evaluateHandle(
       (element, items) => {
@@ -187,8 +209,17 @@ export class SupportingDocumentsPage extends BasePage {
         data: buffer.toString('base64')
       }))
     )
-    const returned = this.waitForReturnFromUploader()
+    const returned = waitForReturn ? this.waitForReturnFromUploader() : null
     await this.fileSelector().dispatchEvent('drop', { dataTransfer })
+    await returned
+  }
+
+  // Without JavaScript the importer chooses files and then selects Upload documents
+  async uploadWithoutJavaScript(files) {
+    await this.ready()
+    await this.fileInput().setInputFiles(files)
+    const returned = this.waitForReturnFromUploader()
+    await this.uploadButton().click()
     await returned
   }
 

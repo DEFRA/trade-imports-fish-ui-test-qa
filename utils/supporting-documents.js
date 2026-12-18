@@ -29,12 +29,16 @@ const mimeTypes = {
   jpg: 'image/jpeg',
   jpeg: 'image/jpeg',
   png: 'image/png',
-  txt: 'text/plain'
+  txt: 'text/plain',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  gif: 'image/gif'
 }
 
 function extensionOf(name) {
   return name.split('.').pop().toLowerCase()
 }
+
+const plainText = Buffer.from('Plain text that is not a supporting document\n')
 
 function contentFor(extension) {
   switch (extension) {
@@ -44,7 +48,12 @@ function contentFor(extension) {
     case 'jpeg':
       return onePixelJpeg
     case 'txt':
-      return Buffer.from('Plain text that is not a supporting document\n')
+      return plainText
+    case 'gif':
+      return Buffer.from('GIF89a\x01\x00\x01\x00\x00\x00\x00;', 'latin1')
+    // A DOCX is a ZIP file, which starts with these bytes
+    case 'docx':
+      return Buffer.concat([Buffer.from('PK\x03\x04', 'latin1'), plainText])
     default:
       return minimalPdf
   }
@@ -96,10 +105,18 @@ const fileKinds = {
   valid: documentFile,
   empty: emptyFile,
   'wrong type': documentFile,
+  'text renamed as PDF': (name) => ({
+    name,
+    mimeType: 'application/pdf',
+    buffer: plainText
+  }),
   'just under 10MB': (name) => pdfFileOfSize(name, maxFileSizeBytes - 1000),
   'exactly 10MB': (name) => pdfFileOfSize(name, maxFileSizeBytes),
+  'exactly 10MiB': (name) => pdfFileOfSize(name, 10 * 1024 * 1024),
   'just over 10MB': (name) => pdfFileOfSize(name, maxFileSizeBytes + 1),
-  'much larger than 10MB': (name) => pdfFileOfSize(name, maxFileSizeBytes * 3)
+  'much larger than 10MB': (name) => pdfFileOfSize(name, maxFileSizeBytes * 3),
+  // Over the uploader's own 100MB default whether that means 100,000,000 or 104,857,600 bytes
+  'over 100MB': (name) => pdfFileOfSize(name, 105_000_000)
 }
 
 /**
@@ -116,11 +133,11 @@ export function fileOfKind(name, kind = 'valid') {
   return make(name)
 }
 
-// The wrong-type message is only checked as far as the agreed opening words (Q19)
+// The wrong-type message is "The selected file must be a" followed by the configured types (FISB-79)
 const failureReasons = {
   empty: 'The selected file is empty',
   'just over 10MB': 'The selected file must be smaller than 10MB',
-  'wrong type': 'The selected file must be a'
+  'wrong type': 'The selected file must be a PDF, JPEG or PNG'
 }
 
 /**
