@@ -147,10 +147,6 @@ export class SupportingDocumentsPage extends BasePage {
     return this.page.locator('#uploaded-documents-count')
   }
 
-  statusAnnouncement() {
-    return this.page.locator('[data-upload-progress]')
-  }
-
   errorSummaryLinks() {
     return this.errorSummary().getByRole('link')
   }

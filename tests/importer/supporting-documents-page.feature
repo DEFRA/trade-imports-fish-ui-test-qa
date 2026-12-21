@@ -108,7 +108,7 @@ Feature: Supporting documents
     And the "Date uploaded" column is sorted "descending"
 
 
-  # SD-09, FISB-78 AC6. Needs a Failed row (FISB-56). The status order is not agreed (Q17)
+  # SD-09, FISB-78 AC6. Needs a Failed row (FISB-56). Q17: ascending puts Failed before Uploaded (confirmed by QA, Gareth Cairns, 21/12/2026)
   Scenario: Supporting Documents-09: Documents can be sorted by status and the order reversed
     Given I choose these files at once:
       | name             | kind  |
@@ -124,7 +124,6 @@ Feature: Supporting documents
     When I sort the documents by "Status"
     Then the documents are listed in the order "uploaded-one.pdf | failed-one.pdf"
     And the "Status" column is sorted "descending"
-    And this check is unresolved: "Q17 The order in which statuses are sorted is not confirmed"
 
 
   # SD-10, FISB-78 AC7
@@ -201,6 +200,35 @@ Feature: Supporting documents
     Then the document name "<b>Catch<b> & £€ 'cert' #1 <img src=x onerror=alert(1)>.pdf" is shown as plain text
 
 
+  # TD-24, FISB-78 AC5. Q1: a document removed while uploading is not listed when the others finish and does not come
+  # back (confirmed by QA, Gareth Cairns, 21/12/2026). Status checks are held so the documents are still Uploading when
+  # one is removed; whether its scan has already finished on the server is not controlled
+  Scenario: Supporting Documents-44: A document removed while uploading does not come back when the others finish
+    Given I choose the files "keep-first.pdf | remove-while-uploading.pdf | keep-second.pdf" at once and their uploads are still in progress
+    And the document "remove-while-uploading.pdf" is shown as "Uploading"
+    When I remove the document "remove-while-uploading.pdf"
+    And the upload in progress finishes
+    Then the documents "keep-first.pdf | keep-second.pdf" are uploaded
+    And the documents listed are "keep-first.pdf | keep-second.pdf"
+    When I reopen Supporting documents by URL
+    Then the documents listed are "keep-first.pdf | keep-second.pdf"
+
+
+  # TD-34, FISB-78 AC7. Q1: going Back while a document is uploading and returning, it carries on and becomes Uploaded
+  # (confirmed by QA, Gareth Cairns, 21/12/2026). Status checks are held so it is still Uploading when Back is selected.
+  # Closing the tab and signing out mid-upload are not covered
+  Scenario: Supporting Documents-45: Going back while a document is uploading and returning, it finishes and is kept
+    Given I choose the file "catch-certificate.pdf" and its upload is still in progress
+    And the document "catch-certificate.pdf" is shown as "Uploading"
+    When I follow the Back link from Supporting documents to Commodity details
+    And I save and continue
+    Then I am taken to Supporting documents
+    When the upload in progress finishes
+    Then the document "catch-certificate.pdf" becomes Uploaded without reloading the page
+    When I reopen Supporting documents by URL
+    Then the documents "catch-certificate.pdf" are uploaded
+
+
   # SD-16, FISB-78 AC1 limits
   Scenario: Supporting Documents-17: A file just under 10MB is uploaded
     Given I choose these files at once:
@@ -250,13 +278,8 @@ Feature: Supporting documents
     And the document "processing-statement.pdf" has a Remove button named "Remove processing-statement.pdf"
 
 
-  # SD-20, FISB-78 AC11. Does not replace the manual screen reader check
-  Scenario: Supporting Documents-22: Upload status changes are announced
-    When I choose the file "catch-certificate.pdf" and its upload is still in progress
-    And the upload in progress finishes
-    Then the document "catch-certificate.pdf" becomes Uploaded without reloading the page
-    And the status announcement mentions "catch-certificate.pdf: Uploaded"
-    And this check is unresolved: "Live region: what is announced for each status change is not confirmed"
+  # Supporting Documents-22 (SD-20, status changes announced) removed: screen reader announcements are checked manually.
+  # The status changing without a reload is still covered by the scenarios that use "becomes Uploaded without reloading the page".
 
 
   # ---------------------------------------------------------------------------------------------------
@@ -462,24 +485,16 @@ Feature: Supporting documents
   #   And this check is unresolved: "FL-04 There is no agreed way to make the uploader or scanner unavailable during a test"
 
 
-  # FL-05, FISB-56 Announce failures. Does not replace the manual screen reader check
-  Scenario: Supporting Documents-34: A failed upload is announced with the file name
-    Given I choose these files at once:
-      | name           | kind  |
-      | empty-file.pdf | empty |
-    And these documents are shown with their status and a reason starting:
-      | name           | status | reason                     |
-      | empty-file.pdf | Failed | The selected file is empty |
-    Then the status announcement mentions "empty-file.pdf"
-    And this check is unresolved: "Live region: what is announced when a file fails is not confirmed"
+  # Supporting Documents-34 (FL-05, failures announced) removed: screen reader announcements are checked manually.
 
 
-  # FL-06, FISB-78 AC10 with FISB-56
+  # FL-06, FISB-78 AC10 with FISB-56. Q23: only the wait error is shown (confirmed by QA, Gareth Cairns,
+  # 21/12/2026). The error wording is not asserted
   Scenario: Supporting Documents-35: Continuing with nothing uploaded and a file still uploading
     Given I choose the file "catch-certificate.pdf" and its upload is still in progress
     When I save and continue
     Then I remain on Supporting documents with an error summary and an inline error
-    And this check is unresolved: "Q23 Which error is shown when nothing is uploaded and a file is still uploading is not confirmed"
+    And the error tells me to wait for uploads to finish, not to upload a document
 
 
   # FL-06, FISB-78 AC10 with FISB-56. Q24 (BA): there is no separate error for when every file has failed; the

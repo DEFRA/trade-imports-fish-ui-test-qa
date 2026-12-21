@@ -262,6 +262,18 @@ When(
   }
 )
 
+When(
+  'I choose the files {string} at once and their uploads are still in progress',
+  async ({ page, entered }, list) => {
+    const details = new SupportingDocumentsPage(page)
+    await details.ready()
+    heldUploads.set(page, await details.holdStatusChecks())
+    await chooseAndNoteTime(entered, names(list).map(documentFile), (files) =>
+      details.chooseFiles(files)
+    )
+  }
+)
+
 When('the upload in progress finishes', async ({ page }) => {
   await new SupportingDocumentsPage(page).markCurrentPage()
   await heldUploads.get(page).release()
@@ -413,6 +425,18 @@ Then(
     const details = new SupportingDocumentsPage(page)
     await expect(details.errorSummary()).toContainText(message)
     await expect(details.inlineErrors()).toContainText([message])
+  }
+)
+
+// Checks which error is shown without fixing its full wording
+Then(
+  'the error tells me to wait for uploads to finish, not to upload a document',
+  async ({ page }) => {
+    const details = new SupportingDocumentsPage(page)
+    for (const error of [details.errorSummary(), details.inlineErrors()]) {
+      await expect(error).toContainText(/wait/i)
+      await expect(error).not.toContainText(/upload at least one/i)
+    }
   }
 )
 
@@ -590,12 +614,6 @@ Then(
 
 Then('the file selector has focus', async ({ page }) => {
   await expect(new SupportingDocumentsPage(page).fileControl()).toBeFocused()
-})
-
-Then('the status announcement mentions {string}', async ({ page }, text) => {
-  await expect(
-    new SupportingDocumentsPage(page).statusAnnouncement()
-  ).toContainText(text)
 })
 
 Then(
