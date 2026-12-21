@@ -44,9 +44,9 @@ When('I try to sign in as {string}', async ({ page }, userName) => {
 When(
   'I try to sign in as {string} with an incorrect password',
   async ({ page }, userName) => {
-    await new SignInPage(page).signIn(
+    await new SignInPage(page).signInThroughForm(
       userIdFor(userName),
-      `${stubPassword()}-incorrect`
+      'not-the-stub-password'
     )
   }
 )

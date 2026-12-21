@@ -57,6 +57,8 @@ Every stub user shares one password. The tests read it from `DEFRA_ID_STUB_PASSW
 | Helen Fisher     | Port of Grimsby and Port of Dover | Choosing an organisation                      |
 | Oliver Cooper    | Alder Foods Ltd (Notifier)        | Rejected sign-in: no inspector role, gets 403 |
 
+The password never goes into the browser. Traces record filled values, page snapshots and network requests, and Allure step names include filled values. So `SignInPage.signIn` fills in the user ID in the browser but submits the form from Node (`utils/playwright/submit-form-outside-browser.js`). The browser then follows the stub's redirect. Only fill a non-secret value into a browser form, like the incorrect-password scenario does.
+
 ## How the tests are organised
 
 **The folder a test is in decides which service it tests.**
