@@ -2,6 +2,7 @@ import { defineConfig, devices } from '@playwright/test'
 import { defineBddConfig } from 'playwright-bdd'
 import {
   getEnvironment,
+  loadLocalEnvFile,
   throwIfProdEnvironment
 } from './utils/playwright/environment.js'
 import {
@@ -10,6 +11,7 @@ import {
 } from './utils/playwright/domain-base-urls.js'
 import { reporters } from './utils/playwright/reporters.js'
 
+loadLocalEnvFile()
 throwIfProdEnvironment()
 applyDomainBaseUrls(resolveDomainBaseUrls(getEnvironment()))
 
@@ -45,6 +47,7 @@ export default defineConfig({
   expect: { timeout: EXPECT_TIMEOUT_MS },
   reporter: reporters,
   use: {
+    locale: 'en-GB',
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
     ignoreHTTPSErrors: true,

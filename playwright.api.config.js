@@ -1,6 +1,11 @@
 import { defineConfig } from '@playwright/test'
-import { getEnvironment } from './utils/playwright/environment.js'
+import {
+  getEnvironment,
+  loadLocalEnvFile
+} from './utils/playwright/environment.js'
 import { reporters } from './utils/playwright/reporters.js'
+
+loadLocalEnvFile()
 
 const environment = getEnvironment() || 'local'
 if (environment !== 'local' && environment !== 'test') {
