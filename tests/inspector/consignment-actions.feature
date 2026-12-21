@@ -2,10 +2,10 @@
 Feature: Consignment actions
 
   # FISB-17: the Actions section on the consignment details page. It captures an action only:
-  # nothing is saved, so every scenario can use the same seeded Felixstowe consignment
+  # nothing is saved, so every scenario can use the same seeded Grimsby consignment
 
   Background:
-    Given I am signed in to the inspector service as "Aren Valtoris-Okafor"
+    Given I am signed in to the inspector service as "Mark Baker"
     And I open consignment "GB-IUU-2026-11002"
 
   # FISB-17 AC1
@@ -111,7 +111,7 @@ Feature: Consignment actions
   Scenario: Signing out clears the notes draft
     When I enter "Catch certificate checked against the declared species." in the Notes field
     And I sign out from my inspector account
-    And I am signed in to the inspector service as "Aren Valtoris-Okafor"
+    And I am signed in to the inspector service as "Mark Baker"
     And I open consignment "GB-IUU-2026-11002"
     Then the Notes field is empty
 

@@ -7,6 +7,6 @@ Feature: Inspector home page
     Then I am redirected to the inspector dashboard
 
     Examples:
-      | user                  |
-      | Aren Valtoris-Okafor  |
-      | Sefa Quillan-Mirabeau |
+      | user             |
+      | Mark Baker       |
+      | Tamsin Carpenter |

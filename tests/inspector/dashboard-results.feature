@@ -2,7 +2,7 @@
 Feature: Inspector dashboard notification results
 
   Background:
-    Given I am signed in to the inspector service as "Aren Valtoris-Okafor"
+    Given I am signed in to the inspector service as "Mark Baker"
 
   Scenario: Active results are grouped by estimated arrival date in ascending order by default
     Given I am on the inspector dashboard

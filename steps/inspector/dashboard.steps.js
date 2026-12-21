@@ -56,16 +56,6 @@ async function expectAllNotificationsWithStatus(
   }
 }
 
-Given(
-  'I am signed in to the inspector service as {string}',
-  async ({ page }, userName) => {
-    const signInPage = new SignInPage(page)
-    await signInPage.open()
-    await signInPage.signInAs(userName)
-    await expect(page).toHaveURL(/\/inspections/)
-  }
-)
-
 Given('I am on the inspector dashboard', async ({ page }) => {
   await new DashboardPage(page).open()
 })
@@ -254,14 +244,18 @@ Then(
   }
 )
 
+async function requestDashboard({ page, entered }) {
+  entered.dashboardResponse = await page.request.get(DashboardPage.path, {
+    maxRedirects: 0
+  })
+}
+
 When(
   'I request the inspector dashboard directly without a session',
-  async ({ page, entered }) => {
-    entered.dashboardResponse = await page.request.get(DashboardPage.path, {
-      maxRedirects: 0
-    })
-  }
+  requestDashboard
 )
+
+When('I request the inspector dashboard directly', requestDashboard)
 
 Then(
   'the response redirects to sign-in without showing the dashboard or notification data',
@@ -271,6 +265,17 @@ Then(
     expect(new URL(response.headers().location, response.url()).pathname).toBe(
       SignInPage.path
     )
+    expect(await response.text()).not.toMatch(
+      /inspection-dashboard__|GB-IUU-\d{4}-\d+/
+    )
+  }
+)
+
+Then(
+  'the response is forbidden without showing the dashboard or notification data',
+  async ({ entered }) => {
+    const response = entered.dashboardResponse
+    expect(response.status()).toBe(403)
     expect(await response.text()).not.toMatch(
       /inspection-dashboard__|GB-IUU-\d{4}-\d+/
     )

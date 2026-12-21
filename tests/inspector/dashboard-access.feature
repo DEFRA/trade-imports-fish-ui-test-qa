@@ -23,6 +23,6 @@ Feature: Inspector dashboard access and port scoping
     And the "Active" result status shows "Showing 0 results"
 
     Examples:
-      | user                  | organisation                             | own reference    | other port reference | prefixes                   | active | completed | awaiting | in progress | mismatches |
-      | Aren Valtoris-Okafor  | Port of Felixstowe Port Health Authority | GB-IUU-2026-11002 | GB-IUU-2026-21001     | GB-IUU-2026-10,GB-IUU-2026-11 | 38     | 4         | 18       | 10          | 9          |
-      | Sefa Quillan-Mirabeau | Port of Dover Port Health Authority      | GB-IUU-2026-21001 | GB-IUU-2026-11002     | GB-IUU-2026-21              | 38     | 4         | 17       | 11          | 0          |
+      | user             | organisation    | own reference     | other port reference | prefixes                      | active | completed | awaiting | in progress | mismatches |
+      | Mark Baker       | Port of Grimsby | GB-IUU-2026-11002 | GB-IUU-2026-21001    | GB-IUU-2026-10,GB-IUU-2026-11 | 38     | 4         | 18       | 10          | 9          |
+      | Tamsin Carpenter | Port of Dover   | GB-IUU-2026-21001 | GB-IUU-2026-11002    | GB-IUU-2026-21                | 38     | 4         | 17       | 11          | 0          |
