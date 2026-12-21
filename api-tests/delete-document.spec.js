@@ -11,10 +11,10 @@ import {
   getAttachedDocuments,
   getNotification,
   listed,
-  otherOrganisationId,
   problemTypes,
   recordedDocumentSet,
-  rejectedFile
+  rejectedFile,
+  submitDraft
 } from './documents.js'
 
 // FISB-248: DELETE /document-uploads/{uploadId}/document-sets/files/{fileId} removes a file
@@ -113,6 +113,7 @@ test('Delete Documents-04: deleting a rejected file returns 204 and leaves the n
 // Create a draft with attached files and GET it (200).
 // DELETE using the unknown upload or file ID. Expect 404 and the not-found problem type.
 // GET the draft: unchanged.
+// Backend docs (7c3306b): the file ID's format is not validated, so a malformed one matches no file (404).
 for (const { testId, reason, target } of [
   {
     testId: 'Delete Documents-05',
@@ -123,6 +124,11 @@ for (const { testId, reason, target } of [
     testId: 'Delete Documents-06',
     reason: 'a file ID that is not in the set',
     target: ({ uploadId }) => [uploadId, randomUUID()]
+  },
+  {
+    testId: 'Delete Documents-14',
+    reason: 'a file ID that is not a UUID',
+    target: ({ uploadId }) => [uploadId, 'certificate-1']
   }
 ]) {
   test(`${testId}: deleting a file with ${reason} returns 404`, async ({
@@ -152,24 +158,7 @@ test('Delete Documents-07: a file can be deleted using its ID in capitals', asyn
   expect(await getAttachedDocuments(request, draft.id)).toEqual([])
 })
 
-// Create a draft owned by test-org with attached files and GET it (200).
-// DELETE file A using test-org-other. Expect 409 and the conflict problem type.
-// GET the draft: unchanged. DELETE file A with the owner (204).
-test('Delete Documents-08: deleting a file with a different organisation returns 409', async ({
-  request
-}) => {
-  const { saved, uploadId, files } = await draftWithDocuments(request)
-  const response = await deleteDocument(
-    request,
-    uploadId,
-    files[0].fileId,
-    otherOrganisationId
-  )
-
-  await expectProblem(response, 409, problemTypes.conflict)
-  await expectUnchanged(request, saved)
-  await expectDeleted(await deleteDocument(request, uploadId, files[0].fileId))
-})
+// Deleting a file with a different organisation: see Document Access-05.
 
 // Create a draft with attached files and GET it (200).
 // DELETE file A with the invalid organisation ID. Expect 400 and the validation-error problem type.
@@ -198,23 +187,23 @@ for (const { testId, reason, owner } of [
   })
 }
 
-// Create a draft with attached files under a lowercase upload ID and GET it (200).
-// DELETE file A using the upload ID in capitals. Expect 404 and the not-found problem type.
-// GET the draft: unchanged. DELETE file A using the lowercase upload ID (204).
-// Backend docs: upload IDs are matched case-sensitively; only file IDs ignore case.
-test('Delete Documents-11: deleting a file using the upload ID in a different case returns 404', async ({
+// Create a draft with attached files A, B and C under a lowercase upload ID.
+// DELETE file A using the upload ID in capitals. Expect 204.
+// GET documents: only B and C are listed.
+// Backend docs (7c3306b): upload IDs are case-insensitive and lowercased before matching.
+test('Delete Documents-11: a file can be deleted using the upload ID in capitals', async ({
   request
 }) => {
   const { saved, uploadId, files } = await draftWithDocuments(request)
-  const response = await deleteDocument(
-    request,
-    uploadId.toUpperCase(),
-    files[0].fileId
-  )
+  const [fileA, fileB, fileC] = files
 
-  await expectProblem(response, 404, problemTypes.notFound)
-  await expectUnchanged(request, saved)
-  await expectDeleted(await deleteDocument(request, uploadId, files[0].fileId))
+  await expectDeleted(
+    await deleteDocument(request, uploadId.toUpperCase(), fileA.fileId)
+  )
+  expect(await getAttachedDocuments(request, saved.id)).toEqual([
+    listed(uploadId, fileB),
+    listed(uploadId, fileC)
+  ])
 })
 
 // Create a draft with attached files and GET it (200).
@@ -241,5 +230,36 @@ for (const { testId, reason, pathId } of [
 
     await expectProblem(response, 400, problemTypes.validation)
     await expectUnchanged(request, saved)
+  })
+}
+
+// Create a draft with attached files A, B and C. For the repeat case, DELETE file A first (204).
+// Complete and submit the draft (200). DELETE file A. Expect 409 and the conflict problem type.
+// GET the notification: unchanged and still SUBMITTED.
+// Backend docs: the notification must still be an owned draft, including for a repeat deletion.
+for (const { testId, reason, prepare } of [
+  {
+    testId: 'Delete Documents-15',
+    reason: 'an attached file',
+    prepare: async () => {}
+  },
+  {
+    testId: 'Delete Documents-16',
+    reason: 'a file already deleted before submission',
+    prepare: async (request, uploadId, fileId) =>
+      expectDeleted(await deleteDocument(request, uploadId, fileId))
+  }
+]) {
+  test(`${testId}: deleting ${reason} from a submitted notification returns 409`, async ({
+    request
+  }) => {
+    const { saved, uploadId, files } = await draftWithDocuments(request)
+    await prepare(request, uploadId, files[0].fileId)
+    const submitted = await submitDraft(request, saved.id)
+
+    const response = await deleteDocument(request, uploadId, files[0].fileId)
+
+    await expectProblem(response, 409, problemTypes.conflict)
+    await expectUnchanged(request, submitted)
   })
 }

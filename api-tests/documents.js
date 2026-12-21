@@ -1,6 +1,13 @@
 import { randomUUID } from 'node:crypto'
 import { expect, test } from '@playwright/test'
-import { createNotification, organisationId } from './notifications.js'
+import {
+  acceptedByUserId,
+  arrivalTomorrow,
+  commodities,
+  createNotification,
+  declaration,
+  organisationId
+} from './notifications.js'
 
 export const otherOrganisationId = 'test-org-other'
 export const problemTypes = {
@@ -47,6 +54,39 @@ export async function createDraft(request, owner = organisationId) {
 // A rejected request must not change the stored record in any way
 export async function expectUnchanged(request, before) {
   expect(await getNotification(request, before.id)).toEqual(before)
+}
+
+// Save the answers submission needs (arrival, EU export and one commodity), as the UI would
+export async function completeAnswers(request, id) {
+  for (const notification of [
+    { arrival: arrivalTomorrow() },
+    { countryOfExport: 'FR' },
+    { commodities }
+  ]) {
+    const response = await request.patch(`/notifications/${id}`, {
+      data: { organisationId, notification },
+      maxRedirects: 0
+    })
+    expect(response.status()).toBe(200)
+  }
+}
+
+// Submit the given version of the notification with the declaration
+export function submit(request, id, concurrencyToken) {
+  return request.post(`/notifications/${id}/submit`, {
+    data: { organisationId, acceptedByUserId, concurrencyToken, declaration },
+    maxRedirects: 0
+  })
+}
+
+// Complete the draft's answers, submit its current version (200) and return the SUBMITTED record
+export async function submitDraft(request, id) {
+  await completeAnswers(request, id)
+  const { concurrencyToken } = await getNotification(request, id)
+  expect((await submit(request, id, concurrencyToken)).status()).toBe(200)
+  const saved = await getNotification(request, id)
+  expect(saved.status).toBe('SUBMITTED')
+  return saved
 }
 
 export function registerUpload(

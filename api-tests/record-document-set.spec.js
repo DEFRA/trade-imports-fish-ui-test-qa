@@ -4,6 +4,7 @@ import { expect, test } from '@playwright/test'
 import { organisationId } from './notifications.js'
 import {
   attachments,
+  completeAnswers,
   completeFile,
   conflictDetails,
   deleteDocument,
@@ -14,12 +15,13 @@ import {
   getAttachedDocuments,
   getNotification,
   listed,
-  otherOrganisationId,
   problemTypes,
   recordDocumentSet,
   recordedDocumentSet,
   registeredUpload,
-  rejectedFile
+  rejectedFile,
+  submit,
+  submitDraft
 } from './documents.js'
 
 async function savedDocuments(request, id) {
@@ -390,30 +392,7 @@ test('Record Document Sets-35: recording a set for an unregistered upload return
   )
 })
 
-// Create a draft owned by test-org with a registered upload and GET it (200).
-// Record a set using test-org-other. Expect 409, the conflict problem type and the
-// "only a draft belonging to the same organisation" detail.
-// GET the draft: it is unchanged. Record the same set with the owner (201).
-test('Record Document Sets-36: recording a set with a different organisation returns 409', async ({
-  request
-}) => {
-  const { draft, uploadId } = await draftWithUpload(request)
-  const files = [completeFile()]
-  const response = await recordDocumentSet(
-    request,
-    uploadId,
-    documentSet(files, { organisationId: otherOrganisationId })
-  )
-
-  await expectProblem(
-    response,
-    409,
-    problemTypes.conflict,
-    conflictDetails.notOwnedDraft
-  )
-  await expectUnchanged(request, draft)
-  await recordedDocumentSet(request, uploadId, files)
-})
+// Recording a set with a different organisation: see Document Access-06.
 
 // Create a draft with two registered uploads. Record file A against the first (201) and GET the draft.
 // Record file B then file A against the second. Expect 409 and the conflict problem type.
@@ -537,32 +516,7 @@ test('Record Document Sets-43: repeating a set after a file was deleted returns 
   ])
 })
 
-// Create a draft owned by test-org with a registered upload, record a set (201) and GET the draft.
-// Repeat the identical set using test-org-other. Expect 409, the conflict problem type and the
-// "belongs to another organisation" detail.
-// GET the draft: unchanged.
-test('Record Document Sets-44: repeating a set with a different organisation returns 409', async ({
-  request
-}) => {
-  const { draft, uploadId } = await draftWithUpload(request)
-  const files = [completeFile()]
-  await recordedDocumentSet(request, uploadId, files)
-  const before = await getNotification(request, draft.id)
-
-  const response = await recordDocumentSet(
-    request,
-    uploadId,
-    documentSet(files, { organisationId: otherOrganisationId })
-  )
-
-  await expectProblem(
-    response,
-    409,
-    problemTypes.conflict,
-    conflictDetails.otherOrganisation
-  )
-  await expectUnchanged(request, before)
-})
+// Repeating a set with a different organisation: see Document Access-03.
 
 // Create a draft with a registered upload and record file A (201).
 // Register a second upload and record files B and C (201).
@@ -587,24 +541,20 @@ test('Record Document Sets-45: a second upload session adds its files after the 
   ])
 })
 
-// Create a draft with a registered lowercase upload ID and GET it (200).
-// Record a set against the same upload ID in capitals. Expect 404 and the not-found problem type.
-// GET the draft: unchanged. Record the same set against the lowercase ID (201).
-// Backend docs: upload IDs are matched case-sensitively, so the capitalised ID has no session.
-test('Record Document Sets-46: recording a set against the upload ID in a different case returns 404', async ({
+// Create a draft with a registered lowercase upload ID.
+// Record a set against the same upload ID in capitals (201).
+// GET documents: the file is attached under the lowercase upload ID.
+// Backend docs (7c3306b): upload IDs are case-insensitive and lowercased before matching.
+test('Record Document Sets-46: recording a set against the upload ID in capitals saves it to the same upload', async ({
   request
 }) => {
   const { draft, uploadId } = await draftWithUpload(request)
-  const files = [completeFile()]
-  const response = await recordDocumentSet(
-    request,
-    uploadId.toUpperCase(),
-    documentSet(files)
-  )
+  const file = completeFile()
 
-  await expectProblem(response, 404, problemTypes.notFound)
-  await expectUnchanged(request, draft)
-  await recordedDocumentSet(request, uploadId, files)
+  await recordedDocumentSet(request, uploadId.toUpperCase(), [file])
+  expect(await getAttachedDocuments(request, draft.id)).toEqual([
+    listed(uploadId, file)
+  ])
 })
 
 // Create a draft with a registered upload and GET it (200).
@@ -637,3 +587,73 @@ for (const { testId, reason, pathId } of [
     await expectUnchanged(request, draft)
   })
 }
+
+// Create a draft with a registered upload, then complete and submit it (200).
+// Record a set against the upload. Expect 409, the conflict problem type and the
+// "only a draft belonging to the same organisation" detail.
+// GET the notification: unchanged, still SUBMITTED, and no documents are listed.
+// Backend docs: first creation requires an owned DRAFT (409 otherwise).
+test('Record Document Sets-49: recording a set for a submitted notification returns 409 and attaches nothing', async ({
+  request
+}) => {
+  const { draft, uploadId } = await draftWithUpload(request)
+  const submitted = await submitDraft(request, draft.id)
+
+  const response = await recordDocumentSet(
+    request,
+    uploadId,
+    documentSet([completeFile()])
+  )
+
+  await expectProblem(
+    response,
+    409,
+    problemTypes.conflict,
+    conflictDetails.notOwnedDraft
+  )
+  await expectUnchanged(request, submitted)
+  expect(await getAttachedDocuments(request, draft.id)).toEqual([])
+})
+
+// Create a draft with a registered upload, record two files (201), then complete and submit it (200).
+// Repeat the identical set. Expect 200 with no body.
+// GET the notification: unchanged and still SUBMITTED.
+// Backend docs: a replay needs the notification and matching owner, but not draft status.
+test('Record Document Sets-50: repeating an identical set after submission returns 200 and changes nothing', async ({
+  request
+}) => {
+  const { draft, uploadId } = await draftWithUpload(request)
+  const files = [completeFile(), completeFile()]
+  await recordedDocumentSet(request, uploadId, files)
+  const submitted = await submitDraft(request, draft.id)
+
+  const response = await recordDocumentSet(
+    request,
+    uploadId,
+    documentSet(files)
+  )
+
+  expect(response.status()).toBe(200)
+  expect(await response.text()).toBe('')
+  await expectUnchanged(request, submitted)
+})
+
+// Create a draft with a registered upload and complete its answers. GET it: the version the user reviewed.
+// Record a file (201) and GET the draft. Submit the reviewed version. Expect 409.
+// GET the notification: unchanged, still a DRAFT with the file attached.
+// Backend docs: attaching documents increments concurrencyToken, so the reviewed token returns 409.
+test('Record Document Sets-51: submitting the version reviewed before documents were attached returns 409', async ({
+  request
+}) => {
+  const { draft, uploadId } = await draftWithUpload(request)
+  await completeAnswers(request, draft.id)
+  const reviewed = await getNotification(request, draft.id)
+  await recordedDocumentSet(request, uploadId, [completeFile()])
+  const before = await getNotification(request, draft.id)
+
+  const response = await submit(request, draft.id, reviewed.concurrencyToken)
+
+  expect(response.status()).toBe(409)
+  await expectUnchanged(request, before)
+  expect(before.status).toBe('DRAFT')
+})

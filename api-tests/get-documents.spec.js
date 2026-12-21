@@ -3,15 +3,16 @@ import { randomUUID } from 'node:crypto'
 import { expect, test } from '@playwright/test'
 import {
   completeFile,
-  conflictDetails,
   createDraft,
   draftWithUpload,
   expectProblem,
+  getAttachedDocuments,
   getDocuments,
-  otherOrganisationId,
+  listed,
   problemTypes,
   recordedDocumentSet,
-  rejectedFile
+  rejectedFile,
+  submitDraft
 } from './documents.js'
 
 // POST a vessel draft with no documents.
@@ -101,25 +102,7 @@ test('Get Documents-04: listing documents for an unknown notification returns 40
   )
 })
 
-// Create a draft owned by test-org with an attached file.
-// GET its documents using test-org-other. Expect 409, the conflict problem type and the "belongs to another organisation" detail, with no document details in the response.
-test('Get Documents-05: listing documents with a different organisation returns 409', async ({
-  request
-}) => {
-  const { draft, uploadId } = await draftWithUpload(request)
-  const file = completeFile()
-  await recordedDocumentSet(request, uploadId, [file])
-
-  const response = await getDocuments(request, draft.id, otherOrganisationId)
-
-  await expectProblem(
-    response,
-    409,
-    problemTypes.conflict,
-    conflictDetails.otherOrganisation
-  )
-  expect(await response.text()).not.toContain(file.fileId)
-})
+// Listing documents with a different organisation: see Document Access-04.
 
 // GET documents with the invalid organisation or notification ID.
 // Expect 400 and the validation-error problem type.
@@ -141,3 +124,19 @@ for (const { testId, reason, owner, notificationId } of [
     await expectProblem(response, 400, problemTypes.validation)
   })
 }
+
+// Create a draft with a registered upload and record a complete file (201), then complete and submit it (200).
+// GET its documents. Expect 200 with the file still listed.
+// Backend docs: listing needs only the matching owner, not draft status.
+test('Get Documents-09: a submitted notification still lists its documents', async ({
+  request
+}) => {
+  const { draft, uploadId } = await draftWithUpload(request)
+  const file = completeFile()
+  await recordedDocumentSet(request, uploadId, [file])
+  await submitDraft(request, draft.id)
+
+  expect(await getAttachedDocuments(request, draft.id)).toEqual([
+    listed(uploadId, file)
+  ])
+})
