@@ -2,8 +2,10 @@ import { existsSync } from 'node:fs'
 
 const PROD_ENVIRONMENT = 'prod'
 
+// A blank ENVIRONMENT (e.g. copied from .env.example) counts as unset, so it
+// does not mask PLAYWRIGHT_ENVIRONMENT.
 export function getEnvironment() {
-  return process.env.ENVIRONMENT ?? process.env.PLAYWRIGHT_ENVIRONMENT
+  return process.env.ENVIRONMENT || process.env.PLAYWRIGHT_ENVIRONMENT
 }
 
 export function throwIfProdEnvironment(environment = getEnvironment()) {
