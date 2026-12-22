@@ -257,6 +257,24 @@ export class SupportingDocumentsPage extends BasePage {
     return this.page.evaluate(() => globalThis.qaPageMarker === true)
   }
 
+  // Holds the browser's transfer of the next selection to the uploader until release() is called
+  async holdNextTransfer() {
+    const target = await this.uploadUrl()
+    let release
+    const released = new Promise((resolve) => {
+      release = resolve
+    })
+    await this.page.route(
+      (url) => url.href === target,
+      async (route) => {
+        await released
+        await route.continue().catch(() => {})
+      },
+      { times: 1 }
+    )
+    return { release }
+  }
+
   async interruptNextUpload() {
     const target = await this.uploadUrl()
     await this.page.route(

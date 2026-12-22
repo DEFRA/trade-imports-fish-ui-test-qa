@@ -229,6 +229,32 @@ Feature: Supporting documents
     Then the documents "catch-certificate.pdf" are uploaded
 
 
+  # FISB-78 AC2 and AC4. The 20-file limit applies to each selection only, including while another document is
+  # uploading (confirmed by QA, Gareth Cairns, 22/12/2026). Status checks are held so the large document is still
+  # Uploading when the next selection is chosen. While a file is still being sent, the file selector is disabled, so
+  # no further selection can be made (observed by QA, Gareth Cairns, 22/12/2026). That is checked by SD-47
+  Scenario: Supporting Documents-46: A full selection chosen while a large document is uploading is accepted and all are uploaded
+    Given I choose these files at once and their uploads are still in progress:
+      | name                | kind            |
+      | just-under-10mb.pdf | just under 10MB |
+    And the document "just-under-10mb.pdf" is shown as "Uploading"
+    When I choose 20 JPEG files named "while-uploading" at once
+    Then the document "just-under-10mb.pdf" is listed
+    When the upload in progress finishes
+    Then all 21 documents listed are uploaded
+    And the uploaded documents count says "21 documents uploaded"
+
+
+  # FISB-78 AC2. While a selection is still being sent to the uploader the file selector is disabled, so a second
+  # selection cannot replace it (observed by QA, Gareth Cairns, 22/12/2026). The transfer is held in the browser
+  Scenario: Supporting Documents-47: The file selector cannot be used while a file is still being sent
+    Given I choose the file "catch-certificate.pdf" and it is still being sent
+    When the file being sent finishes
+    Then the file selector could not be used while the file was being sent
+    And the file selector can be used
+    And the documents "catch-certificate.pdf" are uploaded
+
+
   # SD-16, FISB-78 AC1 limits
   Scenario: Supporting Documents-17: A file just under 10MB is uploaded
     Given I choose these files at once:

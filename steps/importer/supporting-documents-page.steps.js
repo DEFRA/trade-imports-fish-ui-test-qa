@@ -16,6 +16,7 @@ const uploadTimeout = { timeout: SupportingDocumentsPage.uploadTimeout }
 const supportingDocumentsUrl = /\/notification\/upload-documents(\?.*)?$/
 const uploadedPattern = /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/
 const heldUploads = new WeakMap()
+const heldTransfers = new WeakMap()
 const uploadsSent = new WeakMap()
 
 // Waiting for scans can take longer than the default test timeout allows
@@ -274,6 +275,54 @@ When(
   }
 )
 
+When(
+  'I choose these files at once and their uploads are still in progress:',
+  async ({ page, entered }, table) => {
+    const details = new SupportingDocumentsPage(page)
+    await details.ready()
+    heldUploads.set(page, await details.holdStatusChecks())
+    await chooseAndNoteTime(entered, filesFromTable(table), (files) =>
+      details.chooseFiles(files)
+    )
+  }
+)
+
+When(
+  'I choose {int} JPEG files named {string} at once',
+  async ({ page, entered }, count, prefix) => {
+    const details = new SupportingDocumentsPage(page)
+    const files = Array.from({ length: count }, (_, index) =>
+      documentFile(`${prefix}-${String(index + 1).padStart(2, '0')}.jpg`)
+    )
+    await chooseAndNoteTime(entered, files, (chosen) =>
+      details.chooseFiles(chosen)
+    )
+  }
+)
+
+When(
+  'I choose the file {string} and it is still being sent',
+  async ({ page, entered }, name) => {
+    const details = new SupportingDocumentsPage(page)
+    await details.ready()
+    const transfer = await details.holdNextTransfer()
+    await recordFileSelectorDisabled(page)
+    const sent = page.waitForRequest(await details.uploadUrl())
+    await chooseAndNoteTime(entered, [documentFile(name)], (files) =>
+      details.selectFiles(files)
+    )
+    await sent
+    heldTransfers.set(page, transfer)
+  }
+)
+
+When('the file being sent finishes', async ({ page }) => {
+  const details = new SupportingDocumentsPage(page)
+  const returned = details.waitForReturnFromUploader()
+  heldTransfers.get(page).release()
+  await returned
+})
+
 When('the upload in progress finishes', async ({ page }) => {
   await new SupportingDocumentsPage(page).markCurrentPage()
   await heldUploads.get(page).release()
@@ -474,6 +523,47 @@ Then(
     )
   }
 )
+
+// Locators and evaluate wait for the held transfer's navigation, so the page records the state itself
+const selectorDisabledKey = 'qa-file-selector-disabled-while-sending'
+
+async function recordFileSelectorDisabled(page) {
+  await page.evaluate((key) => {
+    const { document, MutationObserver, sessionStorage } = globalThis
+    const input = document.querySelector(
+      '[data-module="govuk-file-upload"] input[type="file"]'
+    )
+    const button = document.querySelector('#supporting-document')
+    sessionStorage.removeItem(key)
+    new MutationObserver(() => {
+      if (input.disabled && button.disabled) {
+        sessionStorage.setItem(key, 'true')
+      }
+    }).observe(input.closest('[data-module="govuk-file-upload"]'), {
+      attributes: true,
+      attributeFilter: ['disabled'],
+      subtree: true
+    })
+  }, selectorDisabledKey)
+}
+
+Then(
+  'the file selector could not be used while the file was being sent',
+  async ({ page }) => {
+    expect(
+      await page.evaluate(
+        (key) => globalThis.sessionStorage.getItem(key),
+        selectorDisabledKey
+      )
+    ).toBe('true')
+  }
+)
+
+Then('the file selector can be used', async ({ page }) => {
+  const details = new SupportingDocumentsPage(page)
+  await expect(details.fileInput()).toBeEnabled()
+  await expect(details.fileSelector()).toBeEnabled()
+})
 
 Then('there is no Upload documents button', async ({ page }) => {
   await expect(new SupportingDocumentsPage(page).uploadButton()).toBeHidden()
