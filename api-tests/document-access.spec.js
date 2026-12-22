@@ -6,7 +6,7 @@ import {
   conflictDetails,
   deleteDocument,
   documentSet,
-  draftWithUpload,
+  draftWithDocuments,
   expectProblem,
   expectUnchanged,
   getAttachedDocuments,
@@ -24,21 +24,12 @@ import {
 const northQuay = 'test-org-north-quay-seafood'
 const southHarbour = 'test-org-south-harbour-fish'
 
-// A draft owned by the organisation, with one upload session and two attached files
-async function draftWithDocuments(request, owner) {
-  const { draft, uploadId } = await draftWithUpload(request, owner)
-  const files = [completeFile(), completeFile()]
-  await recordedDocumentSet(request, uploadId, files, owner)
-  const saved = await getNotification(request, draft.id)
-  return { owner, uploadId, files, saved }
-}
-
 // North Quay Seafood has two drafts and South Harbour Fish has one, each with its own documents
 async function draftsForTwoOrganisations(request) {
   return {
-    quayDraft1: await draftWithDocuments(request, northQuay),
-    quayDraft2: await draftWithDocuments(request, northQuay),
-    harbourDraft: await draftWithDocuments(request, southHarbour)
+    quayDraft1: await draftWithDocuments(request, { owner: northQuay }),
+    quayDraft2: await draftWithDocuments(request, { owner: northQuay }),
+    harbourDraft: await draftWithDocuments(request, { owner: southHarbour })
   }
 }
 

@@ -74,11 +74,11 @@ export function documentFile(name) {
 /**
  * A PDF of exactly the given number of bytes.
  */
-export function pdfFileOfSize(name, bytes) {
+function pdfFileOfSize(name, bytes) {
   return { name, mimeType: 'application/pdf', buffer: pdfOfSize(bytes) }
 }
 
-export function emptyFile(name) {
+function emptyFile(name) {
   return {
     name,
     mimeType: mimeTypes[extensionOf(name)] ?? 'application/pdf',
@@ -87,10 +87,13 @@ export function emptyFile(name) {
 }
 
 /**
- * Valid files named "<prefix>-01.<ext>" onwards, cycling through PDF, JPEG and PNG.
+ * Valid files named "<prefix>-01.<ext>" onwards, cycling through the extensions (PDF, JPEG and PNG by default).
  */
-export function documentFiles(count, prefix) {
-  const extensions = ['pdf', 'jpg', 'png']
+export function documentFiles(
+  count,
+  prefix,
+  extensions = ['pdf', 'jpg', 'png']
+) {
   return Array.from({ length: count }, (_, index) =>
     documentFile(
       `${prefix}-${String(index + 1).padStart(2, '0')}.${extensions[index % extensions.length]}`
@@ -99,7 +102,7 @@ export function documentFiles(count, prefix) {
 }
 
 // The agreed maximum file size is 10MB, which the uploader treats as 10,000,000 bytes
-export const maxFileSizeBytes = 10_000_000
+const maxFileSizeBytes = 10_000_000
 
 const fileKinds = {
   valid: documentFile,
@@ -199,7 +202,7 @@ const ukDateTime = new Intl.DateTimeFormat('en-GB', {
 /**
  * The date and time as DD/MM/YYYY HH:mm in UK time.
  */
-export function ukUploadDate(date) {
+function ukUploadDate(date) {
   const part = Object.fromEntries(
     ukDateTime.formatToParts(date).map(({ type, value }) => [type, value])
   )

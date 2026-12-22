@@ -5,6 +5,7 @@ import {
   attachments,
   completeFile,
   deleteDocument,
+  draftWithDocuments,
   draftWithUpload,
   expectProblem,
   expectUnchanged,
@@ -13,21 +14,13 @@ import {
   listed,
   problemTypes,
   recordedDocumentSet,
-  rejectedFile,
   submitDraft
 } from './documents.js'
 
 // FISB-248: DELETE /document-uploads/{uploadId}/document-sets/files/{fileId} removes a file
 
-// A draft with three attached files and one rejected file, saved in one set
-async function draftWithDocuments(request) {
-  const { draft, uploadId } = await draftWithUpload(request)
-  const files = [completeFile(), completeFile(), completeFile()]
-  const rejected = rejectedFile()
-  await recordedDocumentSet(request, uploadId, [...files, rejected])
-  const saved = await getNotification(request, draft.id)
-  return { saved, uploadId, files, rejected }
-}
+// Three attached files and one rejected file, saved in one set
+const threeFilesAndRejected = { completeFiles: 3, withRejected: true }
 
 async function expectDeleted(response) {
   expect(response.status()).toBe(204)
@@ -42,7 +35,10 @@ async function expectDeleted(response) {
 test('Delete Documents-01: deleting an attached file removes it from the notification', async ({
   request
 }) => {
-  const { saved, uploadId, files } = await draftWithDocuments(request)
+  const { saved, uploadId, files } = await draftWithDocuments(
+    request,
+    threeFilesAndRejected
+  )
   const [fileA, fileB, fileC] = files
 
   await expectDeleted(await deleteDocument(request, uploadId, fileA.fileId))
@@ -71,7 +67,10 @@ test('Delete Documents-01: deleting an attached file removes it from the notific
 test('Delete Documents-02: deleting one file keeps the other files attached in order', async ({
   request
 }) => {
-  const { saved, uploadId, files } = await draftWithDocuments(request)
+  const { saved, uploadId, files } = await draftWithDocuments(
+    request,
+    threeFilesAndRejected
+  )
   const [fileA, fileB, fileC] = files
 
   await expectDeleted(await deleteDocument(request, uploadId, fileB.fileId))
@@ -90,7 +89,10 @@ test('Delete Documents-02: deleting one file keeps the other files attached in o
 test('Delete Documents-03: deleting the same file again returns 204 and changes nothing', async ({
   request
 }) => {
-  const { saved, uploadId, files } = await draftWithDocuments(request)
+  const { saved, uploadId, files } = await draftWithDocuments(
+    request,
+    threeFilesAndRejected
+  )
   await expectDeleted(await deleteDocument(request, uploadId, files[0].fileId))
   const before = await getNotification(request, saved.id)
 
@@ -104,7 +106,10 @@ test('Delete Documents-03: deleting the same file again returns 204 and changes 
 test('Delete Documents-04: deleting a rejected file returns 204 and leaves the notification unchanged', async ({
   request
 }) => {
-  const { saved, uploadId, rejected } = await draftWithDocuments(request)
+  const { saved, uploadId, rejected } = await draftWithDocuments(
+    request,
+    threeFilesAndRejected
+  )
 
   await expectDeleted(await deleteDocument(request, uploadId, rejected.fileId))
   await expectUnchanged(request, saved)
@@ -134,7 +139,7 @@ for (const { testId, reason, target } of [
   test(`${testId}: deleting a file with ${reason} returns 404`, async ({
     request
   }) => {
-    const draft = await draftWithDocuments(request)
+    const draft = await draftWithDocuments(request, threeFilesAndRejected)
     const response = await deleteDocument(request, ...target(draft))
 
     await expectProblem(response, 404, problemTypes.notFound)
@@ -174,7 +179,10 @@ for (const { testId, reason, owner } of [
   test(`${testId}: deleting a file with ${reason} returns 400`, async ({
     request
   }) => {
-    const { saved, uploadId, files } = await draftWithDocuments(request)
+    const { saved, uploadId, files } = await draftWithDocuments(
+      request,
+      threeFilesAndRejected
+    )
     const response = await deleteDocument(
       request,
       uploadId,
@@ -194,7 +202,10 @@ for (const { testId, reason, owner } of [
 test('Delete Documents-11: a file can be deleted using the upload ID in capitals', async ({
   request
 }) => {
-  const { saved, uploadId, files } = await draftWithDocuments(request)
+  const { saved, uploadId, files } = await draftWithDocuments(
+    request,
+    threeFilesAndRejected
+  )
   const [fileA, fileB, fileC] = files
 
   await expectDeleted(
@@ -225,7 +236,10 @@ for (const { testId, reason, pathId } of [
   test(`${testId}: deleting a file with ${reason} returns 400`, async ({
     request
   }) => {
-    const { saved, files } = await draftWithDocuments(request)
+    const { saved, files } = await draftWithDocuments(
+      request,
+      threeFilesAndRejected
+    )
     const response = await deleteDocument(request, pathId, files[0].fileId)
 
     await expectProblem(response, 400, problemTypes.validation)
@@ -253,7 +267,10 @@ for (const { testId, reason, prepare } of [
   test(`${testId}: deleting ${reason} from a submitted notification returns 409`, async ({
     request
   }) => {
-    const { saved, uploadId, files } = await draftWithDocuments(request)
+    const { saved, uploadId, files } = await draftWithDocuments(
+      request,
+      threeFilesAndRejected
+    )
     await prepare(request, uploadId, files[0].fileId)
     const submitted = await submitDraft(request, saved.id)
 

@@ -9,7 +9,6 @@ import {
   organisationId
 } from './notifications.js'
 
-export const otherOrganisationId = 'test-org-other'
 export const problemTypes = {
   validation: 'https://api.cdp.defra.cloud/problems/validation-error',
   notFound: 'https://api.cdp.defra.cloud/problems/not-found',
@@ -177,6 +176,24 @@ export async function recordedDocumentSet(
   expect(response.status()).toBe(201)
   expect(await response.text()).toBe('')
   expect(response.headers().location).toBeUndefined()
+}
+
+// A draft with one upload session whose complete files (and optional rejected file) are recorded in one set
+export async function draftWithDocuments(
+  request,
+  { owner = organisationId, completeFiles = 2, withRejected = false } = {}
+) {
+  const { draft, uploadId } = await draftWithUpload(request, owner)
+  const files = Array.from({ length: completeFiles }, () => completeFile())
+  const rejected = withRejected ? rejectedFile() : undefined
+  await recordedDocumentSet(
+    request,
+    uploadId,
+    withRejected ? [...files, rejected] : files,
+    owner
+  )
+  const saved = await getNotification(request, draft.id)
+  return { owner, uploadId, files, rejected, saved }
 }
 
 // Pass owner as null to leave organisationId out of the query string.

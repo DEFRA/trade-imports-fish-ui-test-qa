@@ -44,6 +44,21 @@ async function chooseAndNoteTime(entered, files, choose) {
   }
 }
 
+// Status checks are held so the files stay shown as Uploading until the upload in progress finishes
+async function chooseAndHoldStatus(page, entered, files) {
+  const details = new SupportingDocumentsPage(page)
+  await details.ready()
+  heldUploads.set(page, await details.holdStatusChecks())
+  await chooseAndNoteTime(entered, files, (chosen) =>
+    details.chooseFiles(chosen)
+  )
+}
+
+async function removeDocument(details, name) {
+  await details.removeButton(name).click()
+  await expect(details.row(name)).toHaveCount(0, uploadTimeout)
+}
+
 async function expectUploaded(details, fileNames) {
   for (const name of fileNames) {
     await expect(details.statusTag(name)).toHaveText('Uploaded', uploadTimeout)
@@ -130,13 +145,6 @@ When(
   }
 )
 
-When('I select these files at once:', async ({ page }, table) => {
-  const details = new SupportingDocumentsPage(page)
-  await details.ready()
-  await watchUploads(details)
-  await details.selectFiles(filesFromTable(table))
-})
-
 When(
   'I drop {int} valid files named {string} onto the file selector',
   async ({ page }, count, prefix) => {
@@ -208,8 +216,7 @@ When(
   async ({ page, entered }, prefix) => {
     const details = new SupportingDocumentsPage(page)
     for (const name of failedNames(entered.selections[prefix])) {
-      await details.removeButton(name).click()
-      await expect(details.row(name)).toHaveCount(0, uploadTimeout)
+      await removeDocument(details, name)
     }
   }
 )
@@ -254,36 +261,21 @@ When(
 When(
   'I choose the file {string} and its upload is still in progress',
   async ({ page, entered }, name) => {
-    const details = new SupportingDocumentsPage(page)
-    await details.ready()
-    heldUploads.set(page, await details.holdStatusChecks())
-    await chooseAndNoteTime(entered, [documentFile(name)], (files) =>
-      details.chooseFiles(files)
-    )
+    await chooseAndHoldStatus(page, entered, [documentFile(name)])
   }
 )
 
 When(
   'I choose the files {string} at once and their uploads are still in progress',
   async ({ page, entered }, list) => {
-    const details = new SupportingDocumentsPage(page)
-    await details.ready()
-    heldUploads.set(page, await details.holdStatusChecks())
-    await chooseAndNoteTime(entered, names(list).map(documentFile), (files) =>
-      details.chooseFiles(files)
-    )
+    await chooseAndHoldStatus(page, entered, names(list).map(documentFile))
   }
 )
 
 When(
   'I choose these files at once and their uploads are still in progress:',
   async ({ page, entered }, table) => {
-    const details = new SupportingDocumentsPage(page)
-    await details.ready()
-    heldUploads.set(page, await details.holdStatusChecks())
-    await chooseAndNoteTime(entered, filesFromTable(table), (files) =>
-      details.chooseFiles(files)
-    )
+    await chooseAndHoldStatus(page, entered, filesFromTable(table))
   }
 )
 
@@ -291,11 +283,10 @@ When(
   'I choose {int} JPEG files named {string} at once',
   async ({ page, entered }, count, prefix) => {
     const details = new SupportingDocumentsPage(page)
-    const files = Array.from({ length: count }, (_, index) =>
-      documentFile(`${prefix}-${String(index + 1).padStart(2, '0')}.jpg`)
-    )
-    await chooseAndNoteTime(entered, files, (chosen) =>
-      details.chooseFiles(chosen)
+    await chooseAndNoteTime(
+      entered,
+      documentFiles(count, prefix, ['jpg']),
+      (files) => details.chooseFiles(files)
     )
   }
 )
@@ -345,9 +336,7 @@ When(
 )
 
 When('I remove the document {string}', async ({ page }, name) => {
-  const details = new SupportingDocumentsPage(page)
-  await details.removeButton(name).click()
-  await expect(details.row(name)).toHaveCount(0, uploadTimeout)
+  await removeDocument(new SupportingDocumentsPage(page), name)
 })
 
 When('I sort the documents by {string}', async ({ page }, column) => {
@@ -465,15 +454,6 @@ Then(
     await expect(details.errorSummary()).toBeVisible()
     await expect(details.errorSummaryLinks()).not.toHaveCount(0)
     await expect(details.inlineErrors().first()).toBeVisible()
-  }
-)
-
-Then(
-  'the error summary and inline error say {string}',
-  async ({ page }, message) => {
-    const details = new SupportingDocumentsPage(page)
-    await expect(details.errorSummary()).toContainText(message)
-    await expect(details.inlineErrors()).toContainText([message])
   }
 )
 
@@ -649,10 +629,6 @@ Then('the document {string} is listed', async ({ page }, name) => {
     1,
     uploadTimeout
   )
-})
-
-Then('the document {string} is not listed', async ({ page }, name) => {
-  await expect(new SupportingDocumentsPage(page).row(name)).toHaveCount(0)
 })
 
 Then('no documents are listed', async ({ page }) => {
