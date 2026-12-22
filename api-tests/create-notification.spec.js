@@ -121,3 +121,37 @@ for (const { testId, reason, data = vesselDraft, headers } of [
     expect(response.status()).toBe(400)
   })
 }
+
+// Backend docs (notification-api.md, submission): new drafts start at version 0, and a creation
+// replay still returns the original draft at version 0 while the record is a draft.
+// POST a vessel draft. Expect 201 and concurrencyToken 0.
+// PATCH the transport to ROAD_VEHICLE (200). GET it: concurrencyToken is 1.
+// POST the original request again with the same key. Expect 200 and the original draft at version 0.
+test('Create Notifications-09: a new draft starts at version 0 and a replay still returns version 0', async ({
+  request
+}) => {
+  const key = randomUUID()
+  const response = await createNotification(request, key, vesselNotification)
+
+  expect(response.status()).toBe(201)
+  const created = await response.json()
+  expect(created.concurrencyToken).toBe(0)
+
+  const patch = await request.patch(`/notifications/${key}`, {
+    data: {
+      organisationId,
+      notification: { transport: { mode: 'ROAD_VEHICLE' } }
+    },
+    maxRedirects: 0
+  })
+  expect(patch.status()).toBe(200)
+  const current = await request.get(`/notifications/${key}`, {
+    maxRedirects: 0
+  })
+  expect((await current.json()).concurrencyToken).toBe(1)
+
+  const replay = await createNotification(request, key, vesselNotification)
+
+  expect(replay.status()).toBe(200)
+  expect(await replay.json()).toEqual(created)
+})
