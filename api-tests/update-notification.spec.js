@@ -49,6 +49,7 @@ function patchNotification(request, id, notification, owner = organisationId) {
 // GET the saved draft by ID. Check 200 and the original organisation and DRAFT status.
 async function getSavedDraft(request, id) {
   const response = await request.get(`/notifications/${id}`, {
+    headers: { 'X-Organisation-Id': organisationId },
     maxRedirects: 0
   })
   expect(response.status()).toBe(200)

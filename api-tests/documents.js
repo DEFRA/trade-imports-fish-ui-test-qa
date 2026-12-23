@@ -30,8 +30,10 @@ export function unresolved(question) {
   throw new Error(`UNRESOLVED: ${question}`)
 }
 
-export async function getNotification(request, id) {
+// FISB-188: reading a notification needs the owning organisation in X-Organisation-Id
+export async function getNotification(request, id, owner = organisationId) {
   const response = await request.get(`/notifications/${id}`, {
+    headers: { 'X-Organisation-Id': owner },
     maxRedirects: 0
   })
   expect(response.status()).toBe(200)
@@ -47,12 +49,14 @@ export async function createDraft(request, owner = organisationId) {
     owner
   )
   expect(response.status()).toBe(201)
-  return getNotification(request, (await response.json()).id)
+  return getNotification(request, (await response.json()).id, owner)
 }
 
 // A rejected request must not change the stored record in any way
 export async function expectUnchanged(request, before) {
-  expect(await getNotification(request, before.id)).toEqual(before)
+  expect(
+    await getNotification(request, before.id, before.organisationId)
+  ).toEqual(before)
 }
 
 // Save the answers submission needs (arrival, EU export and one commodity), as the UI would
@@ -192,7 +196,7 @@ export async function draftWithDocuments(
     withRejected ? [...files, rejected] : files,
     owner
   )
-  const saved = await getNotification(request, draft.id)
+  const saved = await getNotification(request, draft.id, owner)
   return { owner, uploadId, files, rejected, saved }
 }
 

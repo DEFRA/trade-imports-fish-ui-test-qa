@@ -146,6 +146,7 @@ test('Create Notifications-09: a new draft starts at version 0 and a replay stil
   })
   expect(patch.status()).toBe(200)
   const current = await request.get(`/notifications/${key}`, {
+    headers: { 'X-Organisation-Id': organisationId },
     maxRedirects: 0
   })
   expect((await current.json()).concurrencyToken).toBe(1)

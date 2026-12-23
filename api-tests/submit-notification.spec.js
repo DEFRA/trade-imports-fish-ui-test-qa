@@ -34,6 +34,7 @@ async function saveAnswers(request, id, notification) {
 
 async function getNotification(request, id) {
   const response = await request.get(`/notifications/${id}`, {
+    headers: { 'X-Organisation-Id': organisationId },
     maxRedirects: 0
   })
   expect(response.status()).toBe(200)
