@@ -2,7 +2,7 @@
 Feature: Guidance page
 
   Background:
-    Given I am signed in as "North Quay Importer"
+    Given I am signed in as "Oliver Cooper"
 
   Scenario: Guidance Page-01: Guidance page shows its heading
     Given I open the guidance page

@@ -1,11 +1,12 @@
 @importer
 Feature: Transport details page
 
-  # Runs before every scenario: opens the test sign-in page and signs in as the default
-  # test user. Scenarios that need a different user sign in again as that user
+  # Runs before every scenario: signs in through the Defra ID stub as the default
+  # importer. Scenarios that need a different user sign in again as that user
+  # Oliver Cooper and Priya Weaver are importers (Notifier), Andrew Farmer is an agent
   
   Background:
-    Given I am signed in as "North Quay Importer"
+    Given I am signed in as "Oliver Cooper"
 
   Scenario Outline: Transport Details-01: Each test user can select a transport method, save and move on
     Given I am signed in as "<user>"
@@ -14,10 +15,10 @@ Feature: Transport details page
     Then I am on the consignment details page
 
     Examples:
-      | user                     | method         |
-      | North Quay Importer      | Ship or vessel |
-      | Westhaven Importer       | Air freight    |
-      | Harbourgate Import Agent | Road vehicle   |
+      | user          | method         |
+      | Oliver Cooper | Ship or vessel |
+      | Priya Weaver  | Air freight    |
+      | Andrew Farmer | Road vehicle   |
 
 
   Scenario: Transport Details-02: Saving without a transport method shows an error
@@ -72,7 +73,7 @@ Feature: Transport details page
     Given I start a new import
     And I select the transport method "Road vehicle" and save and continue
     When I clear my cookies
-    And I am signed in as "North Quay Importer"
+    And I am signed in as "Oliver Cooper"
     And I start a new import
     Then no transport method is selected
 
@@ -83,7 +84,7 @@ Feature: Transport details page
     Given I start a new import
     And I select the transport method "Road vehicle" and save and continue
     When I clear my cookies
-    And I am signed in as "North Quay Importer"
+    And I am signed in as "Oliver Cooper"
     And I reopen the transport details page
     Then I am on the guidance page
 
@@ -94,7 +95,7 @@ Feature: Transport details page
     Given I start a new import
     And I select the transport method "Ship or vessel" and save and continue
     When I sign out
-    And I am signed in as "North Quay Importer"
+    And I am signed in as "Oliver Cooper"
     And I reopen the transport details page
     Then the transport method "Ship or vessel" is selected
     When I select the transport method "Road vehicle" and save and continue
@@ -106,7 +107,7 @@ Feature: Transport details page
     Given I start a new import
     And I select the transport method "Ship or vessel" and save and continue
     When I sign out
-    And I am signed in as "Westhaven Importer"
+    And I am signed in as "Priya Weaver"
     And I reopen the transport details page
     Then I am on the guidance page
 
@@ -117,7 +118,7 @@ Feature: Transport details page
     Given I start a new import
     And I select the transport method "Ship or vessel" and save and continue
     When I sign out
-    And I am signed in as "North Quay Importer"
+    And I am signed in as "Oliver Cooper"
     And I open the guidance page
     And I click Start now
     Then no transport method is selected

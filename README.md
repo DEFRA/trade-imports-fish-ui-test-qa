@@ -44,18 +44,23 @@ The Playwright config loads `.env` automatically, both for terminal runs and for
 
 `ENVIRONMENT=test` points the tests at the CDP `test` environment, which is reachable without a VPN. All the variables the tests read are listed in `.env.example`.
 
-### Inspector sign-in
+### Sign-in
 
-The inspector signs in through the [Defra ID stub](https://github.com/DEFRA/trade-imports-defra-id-stub): `/auth/sign-in` redirects to the stub's Government Gateway form (user ID and password). Users in more than one organisation then choose one, and the stub returns them to `/inspections`. The organisation decides which port's consignments the inspector sees.
+Both services sign in through the [Defra ID stub](https://github.com/DEFRA/trade-imports-defra-id-stub): `/auth/sign-in` redirects to the stub's Government Gateway form (user ID and password). Users in more than one organisation then choose one, and the stub returns them to the service.
 
-Every stub user shares one password. The tests read it from `DEFRA_ID_STUB_PASSWORD`. Never commit it. Ask the team for the CDP `test` value. Locally the stub uses `Password123`. Scenarios name the stub's seeded users, and their user IDs live in `utils/inspector-users.js`:
+- **Inspector:** the organisation decides which port's consignments the inspector sees.
+- **Importer:** the user needs the `Notifier` (importer) or `Agent` role, and drafts belong to their organisation. "I sign out" uses the Sign out button on `/account`. "I am signed in as" clears the stub's cookies first, so it always shows the stub's form, while the importer's own cookies (and the current draft) are kept.
 
-| User             | Organisation                      | Used for                                      |
-| ---------------- | --------------------------------- | --------------------------------------------- |
-| Mark Baker       | Port of Grimsby                   | Most inspector scenarios                      |
-| Tamsin Carpenter | Port of Dover                     | Port scoping                                  |
-| Helen Fisher     | Port of Grimsby and Port of Dover | Choosing an organisation                      |
-| Oliver Cooper    | Alder Foods Ltd (Notifier)        | Rejected sign-in: no inspector role, gets 403 |
+Every stub user shares one password. The tests read it from `DEFRA_ID_STUB_PASSWORD`. Never commit it. Ask the team for the CDP `test` value. Locally the stub uses `Password123`. Scenarios name the stub's seeded users, and their user IDs live in `utils/defra-id-users.js`:
+
+| User             | Organisation                      | Used for                                                    |
+| ---------------- | --------------------------------- | ----------------------------------------------------------- |
+| Mark Baker       | Port of Grimsby                   | Most inspector scenarios                                    |
+| Tamsin Carpenter | Port of Dover                     | Port scoping                                                |
+| Helen Fisher     | Port of Grimsby and Port of Dover | Choosing an organisation                                    |
+| Oliver Cooper    | Alder Foods Ltd (Notifier)        | Default importer; inspector rejected sign-in (no role, 403) |
+| Priya Weaver     | Birch Foods Ltd (Notifier)        | A second importer, to check drafts are not shared           |
+| Andrew Farmer    | Gatwick Airport (Agent)           | An importer agent                                           |
 
 The password never goes into the browser. Traces record filled values, page snapshots and network requests, and Allure step names include filled values. So `SignInPage.signIn` fills in the user ID in the browser but submits the form from Node (`utils/playwright/submit-form-outside-browser.js`). The browser then follows the stub's redirect. Only fill a non-secret value into a browser form, like the incorrect-password scenario does.
 

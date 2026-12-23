@@ -1,10 +1,10 @@
 import { BasePage } from '../base-page.js'
 
-export class IdentityPage extends BasePage {
-  static path = '/dev/identity'
+export class AccountPage extends BasePage {
+  static path = '/account'
 
   async open() {
-    await super.open(IdentityPage.path)
+    await super.open(AccountPage.path)
   }
 
   async signOut() {
