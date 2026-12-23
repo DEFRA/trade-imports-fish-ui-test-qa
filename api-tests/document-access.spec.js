@@ -158,7 +158,11 @@ test("Document Access-06: an organisation cannot save documents through another 
     harbourDraft.saved.id,
     southHarbour
   )
-  harbourDraft.saved = await getNotification(request, harbourDraft.saved.id)
+  harbourDraft.saved = await getNotification(
+    request,
+    harbourDraft.saved.id,
+    southHarbour
+  )
 
   const response = await recordDocumentSet(
     request,
@@ -197,7 +201,11 @@ test("Document Access-07: an organisation cannot take over another organisation'
     harbourDraft.saved.id,
     southHarbour
   )
-  harbourDraft.saved = await getNotification(request, harbourDraft.saved.id)
+  harbourDraft.saved = await getNotification(
+    request,
+    harbourDraft.saved.id,
+    southHarbour
+  )
 
   const response = await registerUpload(
     request,

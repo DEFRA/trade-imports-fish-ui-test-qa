@@ -16,6 +16,7 @@ async function createDraft(request, mode) {
 
 async function getDraft(request, id) {
   const response = await request.get(`/notifications/${id}`, {
+    headers: { 'X-Organisation-Id': organisationId },
     maxRedirects: 0
   })
 
@@ -175,6 +176,7 @@ test('Get Notifications-05: retrieving an unknown notification returns 404', asy
 }) => {
   // A fresh UUID has a valid format but no matching draft.
   const response = await request.get(`/notifications/${randomUUID()}`, {
+    headers: { 'X-Organisation-Id': organisationId },
     maxRedirects: 0
   })
 
@@ -192,6 +194,7 @@ test('Get Notifications-06: retrieving a notification with a malformed UUID retu
 }) => {
   const id = '00000000-0000-0000-0000-00000000000g'
   const response = await request.get(`/notifications/${id}`, {
+    headers: { 'X-Organisation-Id': organisationId },
     maxRedirects: 0
   })
 
