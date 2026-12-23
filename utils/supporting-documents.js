@@ -6,23 +6,43 @@ const onePixelPng = Buffer.from(
   'base64'
 )
 
+// A 1x1 white JPEG generated and decoded by Chromium
 const onePixelJpeg = Buffer.from(
-  '/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=',
+  '/9j/4AAQSkZJRgABAQAAAQABAAD/4gHYSUNDX1BST0ZJTEUAAQEAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADb/2wBDABALDA4MChAODQ4SERATGCgaGBYWGDEjJR0oOjM9PDkzODdASFxOQERXRTc4UG1RV19iZ2hnPk1xeXBkeFxlZ2P/2wBDARESEhgVGC8aGi9jQjhCY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2P/wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAf/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFAEBAAAAAAAAAAAAAAAAAAAAAP/EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/AKAAD//Z',
   'base64'
 )
 
-function pdfOfSize(bytes) {
-  const header = '%PDF-1.4\n'
-  const trailer = '\n%%EOF\n'
-  const padding = Math.max(0, bytes - header.length - trailer.length)
-  return Buffer.concat([
-    Buffer.from(header),
-    Buffer.alloc(padding, ' '),
-    Buffer.from(trailer)
-  ])
+const pdfObjects = [
+  '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n',
+  '2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n',
+  '3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] >>\nendobj\n'
+]
+
+// A one-page PDF with a cross-reference table; padding goes in a comment so the structure stays valid
+function paddedPdf(padding) {
+  let pdf = `%PDF-1.4\n%${' '.repeat(padding)}\n`
+  const offsets = pdfObjects.map((object) => {
+    const offset = pdf.length
+    pdf += object
+    return offset
+  })
+  const xref = pdf.length
+  pdf += `xref\n0 ${pdfObjects.length + 1}\n0000000000 65535 f \n`
+  pdf += offsets
+    .map((offset) => `${String(offset).padStart(10, '0')} 00000 n \n`)
+    .join('')
+  // Fixed-width offset, so the size grows exactly with the padding
+  pdf += `trailer\n<< /Size ${pdfObjects.length + 1} /Root 1 0 R >>\nstartxref\n${String(xref).padStart(10, '0')}\n%%EOF\n`
+  return pdf
 }
 
-const minimalPdf = pdfOfSize(300)
+// Exactly the given size, or the smallest valid PDF if that is smaller
+function pdfOfSize(bytes) {
+  const padding = Math.max(0, bytes - paddedPdf(0).length)
+  return Buffer.from(paddedPdf(padding), 'latin1')
+}
+
+const minimalPdf = pdfOfSize(0)
 
 const mimeTypes = {
   pdf: 'application/pdf',

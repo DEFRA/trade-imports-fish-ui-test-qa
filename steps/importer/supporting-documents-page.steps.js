@@ -17,6 +17,7 @@ const supportingDocumentsUrl = /\/notification\/upload-documents(\?.*)?$/
 const uploadedPattern = /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/
 const heldUploads = new WeakMap()
 const heldTransfers = new WeakMap()
+const transfersReleasedAt = new WeakMap()
 const uploadsSent = new WeakMap()
 
 // Waiting for scans can take longer than the default test timeout allows
@@ -310,6 +311,7 @@ When(
 When('the file being sent finishes', async ({ page }) => {
   const details = new SupportingDocumentsPage(page)
   const returned = details.waitForReturnFromUploader()
+  transfersReleasedAt.set(page, Date.now())
   heldTransfers.get(page).release()
   await returned
 })
@@ -504,21 +506,27 @@ Then(
   }
 )
 
-// Locators and evaluate wait for the held transfer's navigation, so the page records the state itself
+// Locators and evaluate wait for the held transfer's navigation, so the page records the state itself.
+// It notes when both controls were first disabled and when either was next enabled again
 const selectorDisabledKey = 'qa-file-selector-disabled-while-sending'
 
 async function recordFileSelectorDisabled(page) {
   await page.evaluate((key) => {
-    const { document, MutationObserver, sessionStorage } = globalThis
+    const { document, MutationObserver, sessionStorage, JSON, Date } =
+      globalThis
     const input = document.querySelector(
       '[data-module="govuk-file-upload"] input[type="file"]'
     )
     const button = document.querySelector('#supporting-document')
     sessionStorage.removeItem(key)
     new MutationObserver(() => {
+      const state = JSON.parse(sessionStorage.getItem(key) ?? '{}')
       if (input.disabled && button.disabled) {
-        sessionStorage.setItem(key, 'true')
+        state.disabledAt ??= Date.now()
+      } else if (state.disabledAt) {
+        state.reenabledAt ??= Date.now()
       }
+      sessionStorage.setItem(key, JSON.stringify(state))
     }).observe(input.closest('[data-module="govuk-file-upload"]'), {
       attributes: true,
       attributeFilter: ['disabled'],
@@ -530,12 +538,17 @@ async function recordFileSelectorDisabled(page) {
 Then(
   'the file selector could not be used while the file was being sent',
   async ({ page }) => {
-    expect(
+    const state = JSON.parse(
       await page.evaluate(
         (key) => globalThis.sessionStorage.getItem(key),
         selectorDisabledKey
       )
-    ).toBe('true')
+    )
+    expect(state.disabledAt).toBeDefined()
+    // Enabled again only once the transfer was released, never while it was held
+    expect(state.reenabledAt ?? Infinity).toBeGreaterThanOrEqual(
+      transfersReleasedAt.get(page)
+    )
   }
 )
 
