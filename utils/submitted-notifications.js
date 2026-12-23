@@ -1,6 +1,9 @@
 import { randomUUID } from 'node:crypto'
 import {
+  existsSync,
+  linkSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   renameSync,
   rmSync,
@@ -97,7 +100,7 @@ export async function submittedNotification(browser, name, outputDir) {
     return cached
   }
 
-  return withLock(join(directory, `${name}.lock`), async () => {
+  return withLock(directory, name, async () => {
     const created =
       readCache(cachePath) ??
       (await submitNotification(browser, name, notification))
@@ -135,59 +138,74 @@ function writeCache(path, value) {
 }
 
 /**
- * A lock file created exclusively, so only one worker submits each notification. It holds its
- * owner's process ID and a token: the lock is only taken over once that process has exited (so a
- * slow submission is never run twice), and a worker only removes a lock it still owns. Waiting
- * workers give up after SUBMISSION_TIMEOUT_MS rather than submitting alongside a live owner.
+ * A lock, so only one worker submits each notification. Each holder exclusively creates the next
+ * numbered lock file (grimsby.lock.1, grimsby.lock.2, ...) naming its process, and marks it
+ * released when done. The next lock can only be taken once the latest is released or its owner's
+ * process has exited, and only one worker can create it. Lock files are never deleted, so taking
+ * over from a crashed worker cannot remove another worker's lock. Waiting workers give up after
+ * SUBMISSION_TIMEOUT_MS rather than submitting alongside a live owner.
  */
-async function withLock(path, action) {
-  const token = `${process.pid}:${randomUUID()}`
+async function withLock(directory, name, action) {
+  const owner = `${process.pid}-${randomUUID()}`
   const deadline = Date.now() + SUBMISSION_TIMEOUT_MS
   for (;;) {
-    try {
-      writeFileSync(path, token, { flag: 'wx' })
-      break
-    } catch (error) {
-      if (error.code !== 'EEXIST') {
-        throw error
+    const latest = latestLockNumber(directory, name)
+    if (latest === 0 || isFree(lockPath(directory, name, latest))) {
+      const next = lockPath(directory, name, latest + 1)
+      if (createExclusively(next, owner)) {
+        try {
+          return await action()
+        } finally {
+          writeFileSync(`${next}.released`, '')
+        }
       }
-      const owner = lockOwner(path)
-      if (owner && !isRunning(Number(owner.split(':')[0]))) {
-        removeLockOwnedBy(path, owner)
-        continue
-      }
-      if (Date.now() > deadline) {
-        throw new Error(
-          `Timed out waiting for another worker to release ${path}`,
-          { cause: error }
-        )
-      }
-      await setTimeout(LOCK_POLL_MS)
+      // Another worker took the next lock first
+      continue
     }
-  }
-  try {
-    return await action()
-  } finally {
-    removeLockOwnedBy(path, token)
+    if (Date.now() > deadline) {
+      throw new Error(
+        `Timed out waiting for another worker to release ${lockPath(directory, name, latest)}`
+      )
+    }
+    await setTimeout(LOCK_POLL_MS)
   }
 }
 
-// Empty while its owner is still writing it, and undefined once it has gone
-function lockOwner(path) {
+const lockPath = (directory, name, number) =>
+  join(directory, `${name}.lock.${number}`)
+
+function latestLockNumber(directory, name) {
+  const pattern = new RegExp(`^${name}\\.lock\\.(\\d+)$`)
+  return Math.max(
+    0,
+    ...readdirSync(directory).map((file) =>
+      Number(file.match(pattern)?.[1] ?? 0)
+    )
+  )
+}
+
+// Hard-linked from a complete temporary file, so a lock is never seen without its owner
+function createExclusively(path, owner) {
+  const temporaryPath = `${path}.${owner}.tmp`
+  writeFileSync(temporaryPath, owner)
   try {
-    return readFileSync(path, 'utf8')
+    linkSync(temporaryPath, path)
+    return true
   } catch (error) {
-    if (error.code === 'ENOENT') {
-      return undefined
+    if (error.code === 'EEXIST') {
+      return false
     }
     throw error
+  } finally {
+    rmSync(temporaryPath, { force: true })
   }
 }
 
-function removeLockOwnedBy(path, owner) {
-  if (lockOwner(path) === owner) {
-    rmSync(path, { force: true })
-  }
+function isFree(path) {
+  return (
+    existsSync(`${path}.released`) ||
+    !isRunning(Number.parseInt(readFileSync(path, 'utf8'), 10))
+  )
 }
 
 // Workers share the machine, so the owner is alive while its process is
