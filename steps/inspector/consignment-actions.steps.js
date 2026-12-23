@@ -3,6 +3,7 @@ import { test, expect } from '#fixtures'
 import { AccountPage } from '#pages/inspector/account-page.js'
 import { ConsignmentPage } from '#pages/inspector/consignment-page.js'
 import { DashboardPage } from '#pages/inspector/dashboard-page.js'
+import { SignInPage } from '#pages/inspector/sign-in-page.js'
 
 const { Given, When, Then } = createBdd(test)
 
@@ -64,7 +65,9 @@ When('I sign out from my inspector account', async ({ page }) => {
   const account = new AccountPage(page)
   await account.open()
   await account.signOut()
-  await expect(page).toHaveURL(/\/mock-auth/)
+  await expect(new SignInPage(page).pageHeading()).toHaveText(
+    SignInPage.heading
+  )
 })
 
 When('I select the {string} outcome', async ({ page }, name) => {

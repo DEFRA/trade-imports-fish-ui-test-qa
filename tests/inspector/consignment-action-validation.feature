@@ -3,10 +3,10 @@ Feature: Consignment action validation
 
   # FISB-17: validation rules for the Actions section, agreed with QA as requirements.
   # The error text comes from the app and is provisional until content review.
-  # Nothing is saved, so every scenario can use the same seeded Felixstowe consignment
+  # Nothing is saved, so every scenario can use the same seeded Grimsby consignment
 
   Background:
-    Given I am signed in to the inspector service as "Aren Valtoris-Okafor"
+    Given I am signed in to the inspector service as "Mark Baker"
     And I open consignment "GB-IUU-2026-11002"
 
   Scenario: Submitting without choosing an action asks the user to choose one

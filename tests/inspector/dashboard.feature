@@ -2,7 +2,7 @@
 Feature: Inspector dashboard search, filter and sort
 
   Background:
-    Given I am signed in to the inspector service as "Aren Valtoris-Okafor"
+    Given I am signed in to the inspector service as "Mark Baker"
 
   Scenario: Awaiting inspection card shows only notifications requiring a document check
     Given I am on the inspector dashboard

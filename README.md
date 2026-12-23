@@ -34,16 +34,30 @@ You need [Node.js](https://nodejs.org) `>= 24` (see `.nvmrc`; with [nvm](https:/
 ```bash
 npm install
 npx playwright install chromium
-ENVIRONMENT=test npm test
+cp .env.example .env   # then set ENVIRONMENT=test and DEFRA_ID_STUB_PASSWORD in .env
+npm test
 ```
 
-On Windows PowerShell:
+On Windows PowerShell, use `Copy-Item .env.example .env` in place of `cp`.
 
-```powershell
-$env:ENVIRONMENT='test'; npm test
-```
+The Playwright config loads `.env` automatically, both for terminal runs and for the VS Code Testing panel. `.env` is git-ignored and Docker-ignored, so the password stays on your machine. Variables set in your terminal take priority over `.env`, so `ENVIRONMENT=test npm test` still works for a one-off run.
 
 `ENVIRONMENT=test` points the tests at the CDP `test` environment, which is reachable without a VPN. All the variables the tests read are listed in `.env.example`.
+
+### Inspector sign-in
+
+The inspector signs in through the [Defra ID stub](https://github.com/DEFRA/trade-imports-defra-id-stub): `/auth/sign-in` redirects to the stub's Government Gateway form (user ID and password). Users in more than one organisation then choose one, and the stub returns them to `/inspections`. The organisation decides which port's consignments the inspector sees.
+
+Every stub user shares one password. The tests read it from `DEFRA_ID_STUB_PASSWORD`. Never commit it. Ask the team for the CDP `test` value. Locally the stub uses `Password123`. Scenarios name the stub's seeded users, and their user IDs live in `utils/inspector-users.js`:
+
+| User             | Organisation                      | Used for                                      |
+| ---------------- | --------------------------------- | --------------------------------------------- |
+| Mark Baker       | Port of Grimsby                   | Most inspector scenarios                      |
+| Tamsin Carpenter | Port of Dover                     | Port scoping                                  |
+| Helen Fisher     | Port of Grimsby and Port of Dover | Choosing an organisation                      |
+| Oliver Cooper    | Alder Foods Ltd (Notifier)        | Rejected sign-in: no inspector role, gets 403 |
+
+The password never goes into the browser. Traces record filled values, page snapshots and network requests, and Allure step names include filled values. So `SignInPage.signIn` fills in the user ID in the browser but submits the form from Node (`utils/playwright/submit-form-outside-browser.js`). The browser then follows the stub's redirect. Only fill a non-secret value into a browser form, like the incorrect-password scenario does.
 
 ## How the tests are organised
 
@@ -131,15 +145,7 @@ The scenario **Returning from a notification restores the dashboard selections a
 ### Running tests from VS Code
 
 1. Install the **Playwright Test for VS Code** extension (publisher Microsoft, `ms-playwright.playwright`).
-2. Create `.vscode/settings.json` so the extension knows the environment. It does not see variables you set in a terminal. `.vscode` is git-ignored, so each person creates their own:
-
-   ```json
-   {
-     "playwright.env": {
-       "ENVIRONMENT": "test"
-     }
-   }
-   ```
+2. Create your `.env` (see [Quick start](#quick-start)). The extension does not see variables you set in a terminal, but the Playwright config reads `.env` for it. If you prefer, you can set the same variables in `.vscode/settings.json` under `playwright.env` instead. `.vscode` is git-ignored.
 
 3. Open the **Testing** panel (flask icon). Click the ▶ next to a test, a file or a folder to run it.
 
@@ -239,6 +245,8 @@ CDP builds a Docker image from this repo, and the portal runs it as a test suite
 5. Exits with 1 if a `FAILED` file exists, otherwise 0.
 
 The `FAILED` file is written when a test fails, no results were recorded, the profile is unknown, or the report cannot be built.
+
+The inspector tests need `DEFRA_ID_STUB_PASSWORD`. Add it as a secret on the test suite in the CDP Portal for each environment it runs in.
 
 ### Choosing what runs: `PROFILE`
 

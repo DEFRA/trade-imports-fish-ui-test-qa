@@ -19,6 +19,12 @@ function consignmentPagePath(pageName, reference) {
   if (pageName === 'notification history') {
     return NotificationHistoryPage.path(reference)
   }
+  const document = pageName.match(
+    /^original document of catch certificate (.+)$/
+  )?.[1]
+  if (document) {
+    return EvidencePage.originalDocumentPath(reference, document)
+  }
   const certificate = pageName.match(/^catch certificate (.+)$/)?.[1]
   expect(certificate, `Unknown consignment page "${pageName}"`).toBeDefined()
   return EvidencePage.catchCertificatePath(reference, certificate)
@@ -287,6 +293,17 @@ Then('the response redirects to sign-in', async ({ entered }) => {
     SignInPage.path
   )
 })
+
+Then(
+  'the response is forbidden and shows no consignment details',
+  async ({ entered }) => {
+    const response = entered.directResponse
+    expect(response.status()).toBe(403)
+    expect(await response.text()).not.toMatch(
+      /inspection-overview__|Consignment GB-IUU-\d{4}-\d+/
+    )
+  }
+)
 
 Then(
   'the page is not found and shows no consignment details',
