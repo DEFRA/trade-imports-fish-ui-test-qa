@@ -2,15 +2,17 @@
 Feature: Consignment actions
 
   # FISB-17: the Actions section on the consignment details page. It captures an action only:
-  # nothing is saved, so every scenario can use the same seeded Grimsby consignment
+  # nothing is saved, so every scenario can use the same Grimsby consignment, {grimsby}, submitted
+  # through the importer service (see utils/submitted-notifications.js)
 
   Background:
     Given I am signed in to the inspector service as "Mark Baker"
-    And I open consignment "GB-IUU-2026-11002"
+    And I open consignment "{grimsby}"
 
-  # FISB-17 AC1
-  Scenario: The Actions section shows the primary actions beneath the Evidence section
-    Then the Actions section is displayed beneath the Evidence section
+  # FISB-17 AC1. The Evidence section is commented out of the page while consignments come from the
+  # backend (trade-imports-fish-inspection-fe#37), so the Actions follow Commodity weight comparison
+  Scenario: The Actions section shows the primary actions beneath the consignment details
+    Then the Actions section is displayed beneath the "Commodity weight comparison" section
     And the visible actions are:
       | Issue a decision                  |
       | Move to document under assessment |
@@ -112,7 +114,7 @@ Feature: Consignment actions
     When I enter "Catch certificate checked against the declared species." in the Notes field
     And I sign out from my inspector account
     And I am signed in to the inspector service as "Mark Baker"
-    And I open consignment "GB-IUU-2026-11002"
+    And I open consignment "{grimsby}"
     Then the Notes field is empty
 
   # FISB-17 AC6
@@ -136,8 +138,8 @@ Feature: Consignment actions
     And I enter "Documents reviewed. Importer corrected the declared weight." in the Notes field
     And I select the decision confirmation
     And I submit the action
-    Then the success banner says "Action captured for GB-IUU-2026-11002. The actions form is a work in progress feature, so no changes were made to the consignment."
+    Then the success banner says "Action captured for {grimsby}. The actions form is a work in progress feature, so no changes were made to the consignment."
     And the consignment status and recent changes are unchanged
     When I am on the inspector dashboard
-    And I search the "Active" tab for "GB-IUU-2026-11002"
-    Then notification "GB-IUU-2026-11002" in the "Active" results still shows the recorded status
+    And I search the "Active" tab for "{grimsby}"
+    Then notification "{grimsby}" in the "Active" results still shows the recorded status

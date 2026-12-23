@@ -1,8 +1,15 @@
 @inspector
 Feature: Inspector dashboard notification results
 
+  # The dashboard lists submitted notifications from the backend, which accumulate from every test run.
+  # The scenarios use {grimsby} and {grimsbyMulti}, notifications submitted through the importer service
+  # for this run (see utils/submitted-notifications.js), and check order without relying on a fixed list.
+  # Scenarios tagged @fixme need data the backend does not provide yet. Playwright skips them; remove the
+  # tag once the backend provides it.
+
   Background:
-    Given I am signed in to the inspector service as "Mark Baker"
+    Given the consignments "{grimsby}, {grimsbyMulti}" have been submitted
+    And I am signed in to the inspector service as "Mark Baker"
 
   Scenario: Active results are grouped by estimated arrival date in ascending order by default
     Given I am on the inspector dashboard
@@ -21,17 +28,16 @@ Feature: Inspector dashboard notification results
   Scenario Outline: Search, filters and sort apply together <browser mode>
     Given I am on the inspector dashboard
     And I monitor the Active results before Apply
-    When I enter "GB-IUU-2026-1102" in the "Active" search box without applying it
-    And I filter by exporting country "Iceland"
+    When I enter "{grimsbyMulti}" in the "Active" search box without applying it
+    And I filter by exporting country "Spain"
     And I select "Consignment Reference" in "Ascending" order in the "Active" tab without applying it
     Then the Active results stay unchanged for 1 second before Apply
     When I apply the filters
-    Then the active filters show exporting country "Iceland"
-    And the "Active" result status shows "Showing 2 results"
+    Then the active filters show exporting country "Spain"
+    And the "Active" result status shows "Showing 1 result"
     And the "Active" references in order are:
-      | reference         |
-      | GB-IUU-2026-11021 |
-      | GB-IUU-2026-11022 |
+      | reference      |
+      | {grimsbyMulti} |
     And the "Active" results have no group headings
 
     Examples:
@@ -50,13 +56,15 @@ Feature: Inspector dashboard notification results
 
   Scenario: A result summary shows its reference and consignment details
     Given I am on the inspector dashboard
-    When I search the "Active" tab for "GB-IUU-2026-11002"
-    Then notification "GB-IUU-2026-11002" shows these summary details:
-      | field             | value                                 |
-      | Importer          | New England Seafood International Ltd |
-      | Exporting country | France                                |
-    And notification "GB-IUU-2026-11002" shows an arrival date and the time "9:00am"
+    When I search the "Active" tab for "{grimsby}"
+    Then notification "{grimsby}" shows these summary details:
+      | field             | value           |
+      | Importer          | Alder Foods Ltd |
+      | Exporting country | France          |
+    And notification "{grimsby}" shows an arrival date and the time "9:30 am"
 
+  # The batches were those of the frontend's former seed data. Notifications now accumulate in the backend
+  @fixme
   Scenario: Loading more Active results appends each exact batch through the final page
     Given I am on the inspector dashboard
     When I sort the "Active" tab by "Consignment Reference" in "Descending" order
@@ -69,49 +77,40 @@ Feature: Inspector dashboard notification results
 
   Scenario: Selecting a notification reference opens that notification
     Given I am on the inspector dashboard
-    When I search the "Active" tab for "GB-IUU-2026-11002"
-    And I open notification "GB-IUU-2026-11002" from the "Active" results
-    Then notification "GB-IUU-2026-11002" is open
+    When I search the "Active" tab for "{grimsby}"
+    And I open notification "{grimsby}" from the "Active" results
+    Then notification "{grimsby}" is open
 
   Scenario: A multi-commodity summary shows its totals and all lines when expanded
     Given I am on the inspector dashboard
-    When I search the "Active" tab for "GB-IUU-2026-11021"
-    Then notification "GB-IUU-2026-11021" shows these goods summary values:
-      | value                |
-      | 5 commodity codes    |
-      | 12 species           |
-      | Total weight: 8,170 kg |
-    And notification "GB-IUU-2026-11021" shows these default goods lines:
-      | code     | species            | weight   |
-      | 03024400 | Atlantic mackerel  | 1,200 kg |
-      |          | Pacific chub mackerel | 800 kg   |
-    When I expand the goods lines for notification "GB-IUU-2026-11021"
-    Then the goods lines for notification "GB-IUU-2026-11021" are:
-      | code     | species             | weight   |
-      | 03024400 | Atlantic mackerel   | 1,200 kg |
-      |          | Pacific chub mackerel | 800 kg   |
-      | 03025419 | Argentine hake      | 1,100 kg |
-      |          | European hake       | 900 kg   |
-      | 03025940 | Blue ling           | 600 kg   |
-      |          | Ling                | 450 kg   |
-      |          | Spanish ling        | 320 kg   |
-      | 03022300 | Common sole         | 1,050 kg |
-      |          | Sand sole           | 700 kg   |
-      | 03028115 | Catsharks, etc. nei | 500 kg   |
-      |          | Iceland catshark    | 300 kg   |
-      |          | Mouse catshark      | 250 kg   |
-    And the goods lines for notification "GB-IUU-2026-11021" can be collapsed
+    When I search the "Active" tab for "{grimsbyMulti}"
+    Then notification "{grimsbyMulti}" shows these goods summary values:
+      | value                  |
+      | 2 commodity codes      |
+      | 3 species              |
+      | Total weight: 2,150 kg |
+    And notification "{grimsbyMulti}" shows these default goods lines:
+      | code     | species                                  | weight |
+      | 03019985 | Rock cook (Centrolabrus exoletus)        | 400 kg |
+      |          | Goldsinny-wrasse (Ctenolabrus rupestris) | 250 kg |
+    When I expand the goods lines for notification "{grimsbyMulti}"
+    Then the goods lines for notification "{grimsbyMulti}" are:
+      | code     | species                                  | weight   |
+      | 03019985 | Rock cook (Centrolabrus exoletus)        | 400 kg   |
+      |          | Goldsinny-wrasse (Ctenolabrus rupestris) | 250 kg   |
+      | 03021400 | Atlantic salmon (Salmo salar)            | 1,500 kg |
+    And the goods lines for notification "{grimsbyMulti}" can be collapsed
 
+  # The importer service only uploads catch certificates, so the other document types are not counted
   Scenario: Documents provided are listed with their counts
     Given I am on the inspector dashboard
-    When I search the "Active" tab for "GB-IUU-2026-11021"
-    Then notification "GB-IUU-2026-11021" lists these document counts:
-      | document count                     |
-      | Catch certificates (5)             |
-      | Processing statements (3)          |
-      | Non-manipulation declarations (2)  |
-      | Additional documents (2)           |
+    When I search the "Active" tab for "{grimsbyMulti}"
+    Then notification "{grimsbyMulti}" lists these document counts:
+      | document count         |
+      | Catch certificates (3) |
 
+  # The backend returns no risk flags yet
+  @fixme
   Scenario: Applicable review tags are shown with their notification
     Given I am on the inspector dashboard
     When I search the "Active" tab for "GB-IUU-2026-11002"
@@ -127,6 +126,12 @@ Feature: Inspector dashboard notification results
     Then notification "<reference>" arrives <days> days from the response date and shows "<timing>"
 
     Examples:
-      | reference         | days | timing            |
-      | GB-IUU-2026-11021 | 2    | Arrival in 2 days |
-      | GB-IUU-2026-11002 | -1   | Overdue by 1 day  |
+      | reference      | days | timing            |
+      | {grimsby}      | 1    | Arrival in 1 day  |
+      | {grimsbyMulti} | 2    | Arrival in 2 days |
+
+    # The importer service only accepts arrivals in the future, so an overdue notification cannot be submitted
+    @fixme
+    Examples:
+      | reference         | days | timing           |
+      | GB-IUU-2026-11002 | -1   | Overdue by 1 day |

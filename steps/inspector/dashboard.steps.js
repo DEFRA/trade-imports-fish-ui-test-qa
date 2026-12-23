@@ -5,6 +5,10 @@ import { SignInPage } from '#pages/inspector/sign-in-page.js'
 
 const { Given, When, Then } = createBdd(test)
 
+// Markup or a reference that only the dashboard's results show
+const NOTIFICATION_DATA =
+  /inspection-dashboard__|GB-IUU-\d{4}-\d+|GBN-FIS-\d{2}-[A-Z0-9]{5}/
+
 function criterionLabel(label, entered) {
   const bound = /^Arrival (from|to)$/.exec(label)?.[1]
   if (!bound) return label
@@ -116,14 +120,23 @@ Then(
 
 When(
   'I search the {string} tab for {string}',
-  async ({ page }, tabName, text) => {
-    await new DashboardPage(page).search(tabName, text)
+  async ({ page, consignments }, tabName, text) => {
+    await new DashboardPage(page).search(
+      tabName,
+      await consignments.resolve(text)
+    )
   }
 )
 
-When('I submit {string} search for {string}', async ({ page }, tab, text) => {
-  await new DashboardPage(page).submitSearch(tab, text)
-})
+When(
+  'I submit {string} search for {string}',
+  async ({ page, consignments }, tab, text) => {
+    await new DashboardPage(page).submitSearch(
+      tab,
+      await consignments.resolve(text)
+    )
+  }
+)
 
 Then(
   'the {string} tab shows no matching notifications',
@@ -142,18 +155,22 @@ Then(
 
 Then(
   'the {string} tab shows only notification {string}',
-  async ({ page }, tab, reference) => {
+  async ({ page, consignments }, tab, reference) => {
     const dashboard = new DashboardPage(page)
-    await expect(dashboard.notificationReferences(tab)).toHaveText([reference])
+    await expect(dashboard.notificationReferences(tab)).toHaveText([
+      await consignments.resolve(reference)
+    ])
     await expect(dashboard.showMoreNotifications(tab)).toBeHidden()
   }
 )
 
 Then(
   'the {string} tab shows only these notifications:',
-  async ({ page }, tab, table) => {
+  async ({ page, consignments }, tab, table) => {
     const dashboard = new DashboardPage(page)
-    const expected = table.raw().flat().sort()
+    const expected = (
+      await Promise.all(table.raw().flat().map(consignments.resolve))
+    ).sort()
     await expect
       .poll(async () =>
         (await dashboard.notificationReferences(tab).allTextContents())
@@ -265,9 +282,7 @@ Then(
     expect(new URL(response.headers().location, response.url()).pathname).toBe(
       SignInPage.path
     )
-    expect(await response.text()).not.toMatch(
-      /inspection-dashboard__|GB-IUU-\d{4}-\d+/
-    )
+    expect(await response.text()).not.toMatch(NOTIFICATION_DATA)
   }
 )
 
@@ -276,9 +291,7 @@ Then(
   async ({ entered }) => {
     const response = entered.dashboardResponse
     expect(response.status()).toBe(403)
-    expect(await response.text()).not.toMatch(
-      /inspection-dashboard__|GB-IUU-\d{4}-\d+/
-    )
+    expect(await response.text()).not.toMatch(NOTIFICATION_DATA)
   }
 )
 
@@ -436,9 +449,11 @@ Then('no dashboard error summary is shown', async ({ page }) => {
 
 Then(
   'the {string} search suggests only these references:',
-  async ({ page }, tab, table) => {
+  async ({ page, consignments }, tab, table) => {
     const suggestions = new DashboardPage(page).searchSuggestions(tab)
-    const references = table.raw().flat()
+    const references = await Promise.all(
+      table.raw().flat().map(consignments.resolve)
+    )
     await expect(suggestions.getByRole('option')).toHaveCount(references.length)
     for (const reference of references) {
       await expect(
@@ -450,28 +465,44 @@ Then(
 
 Then(
   'the {string} search suggests {string}',
-  async ({ page }, tab, reference) => {
+  async ({ page, consignments }, tab, reference) => {
     const suggestions = new DashboardPage(page).searchSuggestions(tab)
     await expect(
-      suggestions.getByRole('option', { name: reference, exact: true })
+      suggestions.getByRole('option', {
+        name: await consignments.resolve(reference),
+        exact: true
+      })
     ).toBeVisible()
   }
 )
 
+Then('the {string} search suggests nothing', async ({ page }, tab) => {
+  const dashboard = new DashboardPage(page)
+  await expect(dashboard.searchbox(tab)).not.toHaveValue('')
+  await expect(
+    dashboard.searchSuggestions(tab).getByRole('option')
+  ).toHaveCount(0)
+})
+
 When(
   'I choose the {string} search suggestion {string}',
-  async ({ page }, tab, reference) => {
+  async ({ page, consignments }, tab, reference) => {
     await new DashboardPage(page)
       .searchSuggestions(tab)
-      .getByRole('option', { name: reference, exact: true })
+      .getByRole('option', {
+        name: await consignments.resolve(reference),
+        exact: true
+      })
       .click()
   }
 )
 
 Then(
   'the {string} search box contains {string}',
-  async ({ page }, tab, query) => {
-    await expect(new DashboardPage(page).searchbox(tab)).toHaveValue(query)
+  async ({ page, consignments }, tab, query) => {
+    await expect(new DashboardPage(page).searchbox(tab)).toHaveValue(
+      await consignments.resolve(query)
+    )
   }
 )
 
@@ -536,6 +567,20 @@ Then(
       const tag = dashboard.notificationStatusTag(notification)
       await expect(tag).toBeVisible()
       await expect(tag).toHaveText(status)
+    }
+  }
+)
+
+Then(
+  'every displayed notification has importer {string}',
+  async ({ page }, importer) => {
+    const dashboard = new DashboardPage(page)
+    const notifications = dashboard.activeNotifications()
+    await expect(notifications.first()).toBeVisible()
+    for (const notification of await notifications.all()) {
+      await expect(dashboard.detailIn(notification, 'Importer')).toHaveText(
+        importer
+      )
     }
   }
 )
