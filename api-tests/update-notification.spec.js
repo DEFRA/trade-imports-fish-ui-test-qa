@@ -2,7 +2,12 @@
 import { randomUUID } from 'node:crypto'
 import { expect, test } from '@playwright/test'
 import { arrivalDate } from '../utils/dates.js'
-import { createNotification, organisationId } from './notifications.js'
+import {
+  arrivalTomorrow,
+  commodities,
+  createNotification,
+  organisationId
+} from './notifications.js'
 
 const transport = { mode: 'VESSEL' }
 const ched = { reference: 'CHEDP.GB.2026.1234567' }
@@ -1076,4 +1081,72 @@ test('Update Notifications-51: saves a weight with more than 3 decimal places ex
       totalNetWeightKg: 1.23456
     }
   ])
+})
+
+// Version (concurrencyToken)
+// Backend docs (notification-api.md, submission): every successful PATCH, including an unchanged
+// answer, adds 1 to the version. The frontend submits the version the user reviewed.
+
+// POST a vessel draft (201) and GET it.
+// PATCH the transport, then the arrival, then the country of export, then the commodities (200 each).
+// After each save, GET the draft: concurrencyToken is 1 higher than before.
+test('Update Notifications-52: each saved change adds 1 to the version', async ({
+  request
+}) => {
+  const id = await createDraft(request)
+  let before = await getSavedDraft(request, id)
+
+  for (const [answer, change] of [
+    ['transport', { transport: { mode: 'ROAD_VEHICLE' } }],
+    ['arrival', { arrival: arrivalTomorrow() }],
+    ['country of export', euExport],
+    ['commodities', { commodities }]
+  ]) {
+    await test.step(`save the ${answer}`, async () => {
+      expect((await patchNotification(request, id, change)).status()).toBe(200)
+      const after = await getSavedDraft(request, id)
+      expect(after.concurrencyToken).toBe(before.concurrencyToken + 1)
+      before = after
+    })
+  }
+})
+
+// POST a vessel draft (201).
+// PATCH the same VESSEL transport twice (200 each).
+// GET after each save: concurrencyToken is 1, then 2.
+test('Update Notifications-53: saving an unchanged answer still adds 1 to the version', async ({
+  request
+}) => {
+  const id = await createDraft(request)
+
+  for (const expected of [1, 2]) {
+    expect((await patchNotification(request, id, { transport })).status()).toBe(
+      200
+    )
+    expect((await getSavedDraft(request, id)).concurrencyToken).toBe(expected)
+  }
+})
+
+// POST a vessel draft (201) and GET it.
+// PATCH from another organisation (409), then PATCH an arrival in the past (400).
+// GET the draft: the whole record, including concurrencyToken and updatedAt, is unchanged.
+test('Update Notifications-54: a rejected change leaves the version unchanged', async ({
+  request
+}) => {
+  const id = await createDraft(request)
+  const before = await getSavedDraft(request, id)
+
+  const otherOrganisation = await patchNotification(
+    request,
+    id,
+    { transport: { mode: 'ROAD_VEHICLE' } },
+    'test-org-other'
+  )
+  expect(otherOrganisation.status()).toBe(409)
+  const pastArrival = await patchNotification(request, id, {
+    arrival: arrivalOn(arrivalDate('yesterday'), '12:00')
+  })
+  expect(pastArrival.status()).toBe(400)
+
+  expect(await getSavedDraft(request, id)).toEqual(before)
 })

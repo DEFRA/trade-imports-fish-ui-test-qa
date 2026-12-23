@@ -12,6 +12,9 @@ Feature: Declaration page - confirm your notification
     And I am redirected to commodity details
     And I add commodity code "03019985", species "Rock cook" and weight "1"
     And I save and continue
+    And I am taken to Supporting documents
+    And I upload the supporting document "catch-certificate.pdf" and wait for it to be uploaded
+    And I save and continue
     And I am taken to review extracted information
 
   Scenario: Declaration-01: Save and continue from the review page opens the declaration

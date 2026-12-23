@@ -1,35 +1,20 @@
 /* eslint playwright/expect-expect: ["warn", { "assertFunctionNames": ["expectUnchanged"] }] */
 import { randomUUID } from 'node:crypto'
 import { expect, test } from '@playwright/test'
-import { arrivalDate } from '../utils/dates.js'
-import { createNotification, organisationId } from './notifications.js'
+import {
+  acceptedByUserId,
+  arrivalTomorrow,
+  commodities,
+  createNotification,
+  declaration,
+  organisationId
+} from './notifications.js'
 
 // FISB-67: POST /notifications/{id}/submit submits a reviewed draft with the declaration
 
-const acceptedByUserId = 'test-user'
-const declaration = {
-  optionVersion: 'v1',
-  statements: [{ code: 'IMPORT_NOTIFICATION_DECLARATION', accepted: true }]
-}
 const ched = { reference: 'CHEDP.GB.2026.1234567' }
 const euExport = { countryOfExport: 'FR' }
 const restOfWorldExport = { countryOfExport: 'JP', ched }
-const commodities = [
-  {
-    commodityCode: '03021400',
-    species: [{ speciesCode: 'SAL', netWeightKg: 456 }],
-    totalNetWeightKg: 456
-  }
-]
-
-function arrivalTomorrow() {
-  const { year, month, day } = arrivalDate('tomorrow')
-  return {
-    portOfEntry: 'DOVER',
-    expectedArrivalDate: `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`,
-    expectedArrivalTime: '12:00'
-  }
-}
 
 async function createDraft(request) {
   const response = await createNotification(request, randomUUID(), {
