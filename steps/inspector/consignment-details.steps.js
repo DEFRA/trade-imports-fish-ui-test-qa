@@ -5,6 +5,7 @@ import { DashboardPage } from '#pages/inspector/dashboard-page.js'
 import { EvidencePage } from '#pages/inspector/evidence-page.js'
 import { NotificationHistoryPage } from '#pages/inspector/notification-history-page.js'
 import { SignInPage } from '#pages/inspector/sign-in-page.js'
+import { arrivalTimingLabel } from '../../utils/dates.js'
 
 const { When, Then } = createBdd(test)
 
@@ -156,6 +157,19 @@ Then('the consignment status is {string}', async ({ page }, status) => {
 Then('the consignment arrival timing is {string}', async ({ page }, timing) => {
   await expect(new ConsignmentPage(page).arrivalTimingTag()).toHaveText(timing)
 })
+
+// The days left fall as the run crosses midnight, so they are counted from the recorded response
+Then(
+  'the consignment arrival timing counts the days from the response date to {string}',
+  async ({ page, entered, consignments }, date) => {
+    await expect(new ConsignmentPage(page).arrivalTimingTag()).toHaveText(
+      arrivalTimingLabel(
+        await consignments.resolve(date),
+        entered.consignmentResponseDay
+      )
+    )
+  }
+)
 
 Then('the consignment risk tags are:', async ({ page }, dataTable) => {
   await expect(new ConsignmentPage(page).riskTags()).toHaveText(

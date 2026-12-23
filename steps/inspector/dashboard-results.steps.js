@@ -2,6 +2,7 @@ import { setTimeout } from 'node:timers/promises'
 import { createBdd } from 'playwright-bdd'
 import { test, expect } from '#fixtures'
 import { DashboardPage } from '#pages/inspector/dashboard-page.js'
+import { arrivalTimingLabel } from '../../utils/dates.js'
 
 const { Given, When, Then } = createBdd(test)
 
@@ -453,15 +454,17 @@ When(
   }
 )
 
+// The days left fall as the run crosses midnight, so they are counted from the recorded response
 Then(
-  'notification {string} arrives on {string} and shows {string}',
-  async ({ page, consignments }, consignmentReference, date, timing) => {
+  'notification {string} arrives on {string} and its timing counts the days to it from the response date',
+  async ({ page, entered, consignments }, consignmentReference, date) => {
     const reference = await consignments.resolve(consignmentReference)
+    const arrival = await consignments.resolve(date)
     await expectDashboardArrival(
       new DashboardPage(page),
       reference,
-      await consignments.resolve(date),
-      timing
+      arrival,
+      arrivalTimingLabel(arrival, entered.dashboardResponseDay)
     )
   }
 )

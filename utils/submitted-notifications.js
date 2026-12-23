@@ -1,11 +1,9 @@
+import { randomUUID } from 'node:crypto'
 import {
-  closeSync,
   mkdirSync,
-  openSync,
   readFileSync,
   renameSync,
   rmSync,
-  statSync,
   writeFileSync
 } from 'node:fs'
 import { join } from 'node:path'
@@ -82,7 +80,6 @@ const SUBMITTED_BY = 'Oliver Cooper'
 // Submitting uploads and scans each document; other workers wait for it to finish
 export const SUBMISSION_TIMEOUT_MS = 240_000
 const LOCK_POLL_MS = 500
-const STALE_LOCK_MS = SUBMISSION_TIMEOUT_MS
 
 /**
  * The named notification for this run: read from the run's cache, or submitted now. The cache sits
@@ -137,19 +134,26 @@ function writeCache(path, value) {
   renameSync(temporaryPath, path)
 }
 
-// A lock file created exclusively, so only one worker submits each notification
+/**
+ * A lock file created exclusively, so only one worker submits each notification. It holds its
+ * owner's process ID and a token: the lock is only taken over once that process has exited (so a
+ * slow submission is never run twice), and a worker only removes a lock it still owns. Waiting
+ * workers give up after SUBMISSION_TIMEOUT_MS rather than submitting alongside a live owner.
+ */
 async function withLock(path, action) {
+  const token = `${process.pid}:${randomUUID()}`
   const deadline = Date.now() + SUBMISSION_TIMEOUT_MS
   for (;;) {
     try {
-      closeSync(openSync(path, 'wx'))
+      writeFileSync(path, token, { flag: 'wx' })
       break
     } catch (error) {
       if (error.code !== 'EEXIST') {
         throw error
       }
-      if (isStale(path)) {
-        rmSync(path, { force: true })
+      const owner = lockOwner(path)
+      if (owner && !isRunning(Number(owner.split(':')[0]))) {
+        removeLockOwnedBy(path, owner)
         continue
       }
       if (Date.now() > deadline) {
@@ -164,15 +168,35 @@ async function withLock(path, action) {
   try {
     return await action()
   } finally {
+    removeLockOwnedBy(path, token)
+  }
+}
+
+// Empty while its owner is still writing it, and undefined once it has gone
+function lockOwner(path) {
+  try {
+    return readFileSync(path, 'utf8')
+  } catch (error) {
+    if (error.code === 'ENOENT') {
+      return undefined
+    }
+    throw error
+  }
+}
+
+function removeLockOwnedBy(path, owner) {
+  if (lockOwner(path) === owner) {
     rmSync(path, { force: true })
   }
 }
 
-function isStale(path) {
+// Workers share the machine, so the owner is alive while its process is
+function isRunning(pid) {
   try {
-    return Date.now() - statSync(path).mtimeMs > STALE_LOCK_MS
-  } catch {
-    return false
+    process.kill(pid, 0)
+    return true
+  } catch (error) {
+    return error.code === 'EPERM'
   }
 }
 

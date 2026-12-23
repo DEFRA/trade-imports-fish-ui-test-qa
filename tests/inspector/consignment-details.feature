@@ -15,10 +15,10 @@ Feature: Consignment details
     Given I am signed in to the inspector service as "Mark Baker"
     And I am on the inspector dashboard
     When I search the "Active" tab for "{grimsby}"
-    And I open notification "{grimsby}" from the "Active" results
+    And I open notification "{grimsby}" from the "Active" results and record the response date
     Then notification "{grimsby}" is open
     And the consignment status is "In progress"
-    And the consignment arrival timing is "Arrival in 1 day"
+    And the consignment arrival timing counts the days from the response date to "{grimsby:arrival date}"
     And the consignment risk tags are:
       | No risk identified |
     And the consignment summary cards are:
