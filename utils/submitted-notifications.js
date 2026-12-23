@@ -3,6 +3,7 @@ import {
   mkdirSync,
   openSync,
   readFileSync,
+  renameSync,
   rmSync,
   statSync,
   writeFileSync
@@ -93,6 +94,7 @@ export async function submittedNotification(browser, name, outputDir) {
   mkdirSync(directory, { recursive: true })
   const cachePath = join(directory, `${name}.json`)
 
+  // Safe without the lock because the cache is only ever published whole (see writeCache)
   const cached = readCache(cachePath)
   if (cached) {
     return cached
@@ -102,7 +104,7 @@ export async function submittedNotification(browser, name, outputDir) {
     const created =
       readCache(cachePath) ??
       (await submitNotification(browser, name, notification))
-    writeFileSync(cachePath, JSON.stringify(created, null, 2))
+    writeCache(cachePath, created)
     return created
   })
 }
@@ -126,6 +128,13 @@ function readCache(path) {
     }
     throw error
   }
+}
+
+// Written to a temporary file then renamed, so other workers never read a partly written cache
+function writeCache(path, value) {
+  const temporaryPath = `${path}.${process.pid}.tmp`
+  writeFileSync(temporaryPath, JSON.stringify(value, null, 2))
+  renameSync(temporaryPath, path)
 }
 
 // A lock file created exclusively, so only one worker submits each notification
@@ -168,15 +177,27 @@ function isStale(path) {
 }
 
 async function submitNotification(browser, name, notification) {
+  // Recorded as submitted, so checks do not recalculate it on a later (or different UTC) day
+  const arrival = arrivalDate(notification.arrival)
   const reference = await inNewContext(browser, 'importer', (page) =>
-    submitThroughImporter(page, notification)
+    submitThroughImporter(page, notification, arrival)
   )
   // Catch certificates are identified by the ID the uploader gave the file, which only the
   // inspector service shows, so read them as the inspector of the notification's port
   const certificates = await inNewContext(browser, 'inspector', (page) =>
     readCertificates(page, notification.inspector, reference)
   )
-  return { name, reference, certificates, ...notification }
+  return {
+    name,
+    reference,
+    certificates,
+    arrivalDate: isoDate(arrival),
+    ...notification
+  }
+}
+
+function isoDate({ year, month, day }) {
+  return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`
 }
 
 async function inNewContext(browser, domain, action) {
@@ -197,7 +218,7 @@ async function inNewContext(browser, domain, action) {
   }
 }
 
-async function submitThroughImporter(page, notification) {
+async function submitThroughImporter(page, notification, arrival) {
   const signIn = new ImporterSignInPage(page)
   await signIn.open()
   await signIn.signIn(userIdFor(SUBMITTED_BY), stubPassword())
@@ -210,7 +231,7 @@ async function submitThroughImporter(page, notification) {
 
   const consignment = new ConsignmentDetailsPage(page)
   await consignment.selectPort(notification.port)
-  await consignment.enterDate(arrivalDate(notification.arrival))
+  await consignment.enterDate(arrival)
   await consignment.enterTime(notification.time.hour, notification.time.minute)
   await consignment.selectCountry(notification.country)
   await consignment.saveAndContinue()
@@ -265,12 +286,15 @@ async function readCertificates(page, inspector, reference) {
 /**
  * Replaces each "{name}" in the text with the reference of that submitted notification,
  * "{name:suffix}" with the part of the reference after "GBN-FIS-" (a partial reference that only
- * it matches) and "{name:certificate N}" with the ID of its Nth catch certificate. For example
+ * it matches), "{name:certificate N}" with the ID of its Nth catch certificate and
+ * "{name:arrival date}" with the arrival date it was submitted with, as YYYY-MM-DD. For example
  * "Action captured for {grimsby}." or "{grimsbyMulti:certificate 2}".
  */
 export async function resolveSubmittedNotifications(text, notificationNamed) {
   const tokens = [
-    ...text.matchAll(/\{([A-Za-z]+)(?::(suffix|certificate (\d+)))?\}/g)
+    ...text.matchAll(
+      /\{([A-Za-z]+)(?::(suffix|arrival date|certificate (\d+)))?\}/g
+    )
   ]
   let resolved = text
   for (const [token, name, detail, certificate] of tokens) {
@@ -286,6 +310,9 @@ export async function resolveSubmittedNotifications(text, notificationNamed) {
 function tokenValue(notification, detail, certificate) {
   if (detail === 'suffix') {
     return notification.reference.replace(/^GBN-FIS-/, '')
+  }
+  if (detail === 'arrival date') {
+    return notification.arrivalDate
   }
   return detail
     ? certificateOf(notification, certificate)

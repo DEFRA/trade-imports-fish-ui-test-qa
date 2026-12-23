@@ -161,7 +161,7 @@ The inspector service shows submitted importer notifications from the backend, s
 | `grimsbyMulti` | Grimsby | Two commodity codes, three species and three catch certificates, arriving the day after tomorrow |
 | `dover`        | Dover   | One commodity and one catch certificate, arriving tomorrow                                       |
 
-In a feature file, write a notification's name in braces where its reference goes, for example `I open consignment "{grimsby}"`. `{grimsby:certificate 2}` is the ID of its second catch certificate, and `{grimsby:suffix}` is its reference without the `GBN-FIS-` prefix.
+In a feature file, write a notification's name in braces where its reference goes, for example `I open consignment "{grimsby}"`. `{grimsby:certificate 2}` is the ID of its second catch certificate, `{grimsby:suffix}` is its reference without the `GBN-FIS-` prefix, and `{grimsby:arrival date}` is the arrival date it was submitted with (`YYYY-MM-DD`). Compare arrival dates against that token rather than recalculating them, so a run that crosses midnight, or the UK and UTC days differing, cannot fail a correct submission.
 
 The notifications stay in the `test` environment and accumulate, so dashboard scenarios check what is shown (order, filters, the named notifications) rather than exact lists or counts.
 

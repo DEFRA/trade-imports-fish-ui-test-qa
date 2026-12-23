@@ -84,6 +84,22 @@ Then('the certificate details are:', async ({ page }, dataTable) => {
   }
 })
 
+// Submitted notifications are compared against the date they were submitted with
+Then(
+  'the certificate dates are:',
+  async ({ page, consignments }, dataTable) => {
+    const evidence = new EvidencePage(page)
+    for (const { section, field, date } of dataTable.hashes()) {
+      const value = evidence.sectionValue(section, field)
+      await expect(value).toHaveText(/^\d{1,2} [A-Za-z]{3,4} \d{4}$/)
+      const shown = new Date(Date.parse(`${await value.innerText()} UTC`))
+      expect(shown.toISOString().slice(0, 10), `${section}: ${field}`).toBe(
+        await consignments.resolve(date)
+      )
+    }
+  }
+)
+
 // Seeded arrival dates are relative to the server's day, recorded from the consignment response
 Then(
   'the certificate dates, in days from the response date, are:',

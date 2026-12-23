@@ -15,7 +15,7 @@ Feature: Consignment details
     Given I am signed in to the inspector service as "Mark Baker"
     And I am on the inspector dashboard
     When I search the "Active" tab for "{grimsby}"
-    And I open notification "{grimsby}" from the "Active" results and record the response date
+    And I open notification "{grimsby}" from the "Active" results
     Then notification "{grimsby}" is open
     And the consignment status is "In progress"
     And the consignment arrival timing is "Arrival in 1 day"
@@ -26,7 +26,7 @@ Feature: Consignment details
       | Importer          |
       | Declared weight   |
       | Exporting country |
-    And the consignment arrives 1 days from the response date at "9:30 am" at port "Grimsby"
+    And the consignment arrives on "{grimsby:arrival date}" at "9:30 am" at port "Grimsby"
     And the consignment summary shows:
       | summary           | value           | detail    |
       | Importer          | Alder Foods Ltd |           |

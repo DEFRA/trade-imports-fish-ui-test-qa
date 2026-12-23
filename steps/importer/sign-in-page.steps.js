@@ -8,7 +8,10 @@ const { Given, When } = createBdd(test)
 
 Given('I am signed in as {string}', async ({ page, baseURL }, userName) => {
   // The stub skips its form while it has a session, so drop only the stub's
-  // cookies: the importer's own cookies keep the draft across sign-ins
+  // cookies: the importer's own cookies keep the draft across sign-ins. Locally
+  // the stub shares the importer's localhost host, so match its session cookie
+  // (trade-imports-defra-id-stub-session) by name as well as by the stub's domain
+  await page.context().clearCookies({ name: /defra-id-stub/ })
   await page.context().clearCookies({ domain: /defra-id-stub/ })
   const signInPage = new SignInPage(page)
   await signInPage.open()

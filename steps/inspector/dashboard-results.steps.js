@@ -454,6 +454,19 @@ When(
 )
 
 Then(
+  'notification {string} arrives on {string} and shows {string}',
+  async ({ page, consignments }, consignmentReference, date, timing) => {
+    const reference = await consignments.resolve(consignmentReference)
+    await expectDashboardArrival(
+      new DashboardPage(page),
+      reference,
+      await consignments.resolve(date),
+      timing
+    )
+  }
+)
+
+Then(
   'notification {string} arrives {int} days from the response date and shows {string}',
   async (
     { page, entered, consignments },
@@ -462,19 +475,25 @@ Then(
     timing
   ) => {
     const reference = await consignments.resolve(consignmentReference)
-    const dashboard = new DashboardPage(page)
-    const notification = dashboard.notification('Active', reference)
-    const arrival = dashboard.detailIn(notification, 'Arrival')
-    await expect(arrival).toBeVisible()
-    expect(dateKey(await arrival.innerText())).toBe(
+    await expectDashboardArrival(
+      new DashboardPage(page),
+      reference,
       new Date(entered.dashboardResponseDay + days * DAY_MS)
         .toISOString()
-        .slice(0, 10)
+        .slice(0, 10),
+      timing
     )
-    const timingTag = notification
-      .locator('.inspection-dashboard__tag-list')
-      .getByText(timing, { exact: true })
-
-    await expect(timingTag).toBeVisible()
   }
 )
+
+async function expectDashboardArrival(dashboard, reference, date, timing) {
+  const notification = dashboard.notification('Active', reference)
+  const arrival = dashboard.detailIn(notification, 'Arrival')
+  await expect(arrival).toBeVisible()
+  expect(dateKey(await arrival.innerText())).toBe(date)
+  const timingTag = notification
+    .locator('.inspection-dashboard__tag-list')
+    .getByText(timing, { exact: true })
+
+  await expect(timingTag).toBeVisible()
+}

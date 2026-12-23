@@ -55,22 +55,26 @@ async function recordResponseDay(response, entered) {
   entered.consignmentResponseDay = responseDate.setUTCHours(0, 0, 0, 0)
 }
 
-async function expectArrival(page, entered, days, time, port) {
+async function expectArrival(page, expectedDate, time, port) {
   const consignment = new ConsignmentPage(page)
   const arrival = consignment.summaryValue('Estimated arrival')
-  const date = new Date(entered.consignmentResponseDay + days * DAY_MS)
   await expect(arrival).toHaveText(
     time
       ? /^\d{1,2} [A-Za-z]{3,4} \d{4}, \d{1,2}:\d{2} ?[ap]m$/
       : /^\d{1,2} [A-Za-z]{3,4} \d{4}$/
   )
   const [shownDate, shownTime] = (await arrival.innerText()).split(', ')
-  expect(new Date(Date.parse(`${shownDate} UTC`)).toISOString()).toBe(
-    date.toISOString()
-  )
+  expect(
+    new Date(Date.parse(`${shownDate} UTC`)).toISOString().slice(0, 10)
+  ).toBe(expectedDate)
   expect(shownTime).toBe(time)
   await expect(consignment.summaryDetail('Estimated arrival')).toHaveText(port)
 }
+
+const daysFromResponse = (entered, days) =>
+  new Date(entered.consignmentResponseDay + days * DAY_MS)
+    .toISOString()
+    .slice(0, 10)
 
 When(
   'I open notification {string} from the {string} results and record the response date',
@@ -160,16 +164,23 @@ Then('the consignment risk tags are:', async ({ page }, dataTable) => {
 })
 
 Then(
+  'the consignment arrives on {string} at {string} at port {string}',
+  async ({ page, consignments }, date, time, port) => {
+    await expectArrival(page, await consignments.resolve(date), time, port)
+  }
+)
+
+Then(
   'the consignment arrives {int} days from the response date at {string} at port {string}',
   async ({ page, entered }, days, time, port) => {
-    await expectArrival(page, entered, days, time, port)
+    await expectArrival(page, daysFromResponse(entered, days), time, port)
   }
 )
 
 Then(
   'the consignment arrives {int} days from the response date with no arrival time at port {string}',
   async ({ page, entered }, days, port) => {
-    await expectArrival(page, entered, days, undefined, port)
+    await expectArrival(page, daysFromResponse(entered, days), undefined, port)
   }
 )
 

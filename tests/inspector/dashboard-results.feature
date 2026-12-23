@@ -122,16 +122,17 @@ Feature: Inspector dashboard notification results
 
   Scenario Outline: Arrival timing agrees with the displayed arrival date on an Active notification
     Given I am on the inspector dashboard
-    When I search for "<reference>" and record the dashboard response date
-    Then notification "<reference>" arrives <days> days from the response date and shows "<timing>"
+    When I search the "Active" tab for "<reference>"
+    Then notification "<reference>" arrives on "<arrival>" and shows "<timing>"
 
     Examples:
-      | reference      | days | timing            |
-      | {grimsby}      | 1    | Arrival in 1 day  |
-      | {grimsbyMulti} | 2    | Arrival in 2 days |
+      | reference      | arrival                     | timing            |
+      | {grimsby}      | {grimsby:arrival date}      | Arrival in 1 day  |
+      | {grimsbyMulti} | {grimsbyMulti:arrival date} | Arrival in 2 days |
 
-    # The importer service only accepts arrivals in the future, so an overdue notification cannot be submitted
-    @fixme
-    Examples:
-      | reference         | days | timing           |
-      | GB-IUU-2026-11002 | -1   | Overdue by 1 day |
+  # The importer service only accepts arrivals in the future, so an overdue notification cannot be submitted
+  @fixme
+  Scenario: Arrival timing agrees with the displayed arrival date on an overdue Active notification
+    Given I am on the inspector dashboard
+    When I search for "GB-IUU-2026-11002" and record the dashboard response date
+    Then notification "GB-IUU-2026-11002" arrives -1 days from the response date and shows "Overdue by 1 day"

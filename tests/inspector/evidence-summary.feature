@@ -57,7 +57,7 @@ Feature: Catch certificate evidence summary
   # capture a document number, vessel, exporter or agent, so those are not available or not shown
   Scenario: The evidence summary presents the stored catch certificate details in structured sections
     Given I am signed in to the inspector service as "Mark Baker"
-    When I open consignment "{grimsbyMulti}" and record the response date
+    When I open consignment "{grimsbyMulti}"
     And I select catch certificate "{grimsbyMulti:certificate 1}" in the Documents insights
     Then the certificate summary shows:
       | Document type         | Catch certificate            |
@@ -74,9 +74,9 @@ Feature: Catch certificate evidence summary
       | Document details              | Product code     | 03019985; 03021400 |
       | Exporter and importer details | Importer details | Alder Foods Ltd    |
       | Arrival                       | Port of entry    | Grimsby            |
-    And the certificate dates, in days from the response date, are:
-      | section | field                 | days |
-      | Arrival | Expected arrival date | 2    |
+    And the certificate dates are:
+      | section | field                 | date                        |
+      | Arrival | Expected arrival date | {grimsbyMulti:arrival date} |
 
   # FISB-209 AC1 (EV-03, EV-04): the structured view, with vessel, exporter, importer, weight, transport
   # and landing details that tie back to the consignment (PENDRUC, GB123456789012, 118,000 kg, MSCU2205101)
