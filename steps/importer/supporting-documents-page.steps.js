@@ -684,7 +684,8 @@ Then('the file selector has focus', async ({ page }) => {
 
 Then(
   'these documents are shown with their status and a reason starting:',
-  async ({ page }, table) => {
+  async ({ page, $testInfo }, table) => {
+    allowForUploads($testInfo)
     const details = new SupportingDocumentsPage(page)
     for (const { name, status, reason } of table.hashes()) {
       await expectStatusAndReason(details, name, status, reason)

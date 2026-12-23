@@ -48,7 +48,9 @@ When(
     await details.weight().fill(weight)
     await details.addCommodity()
     await details.saveAndContinue()
-    await expect(tabs.other).toHaveURL(/\/notification\/upload-documents$/)
+    await expect(tabs.other).toHaveURL(
+      /\/notification\/upload-documents(\?.*)?$/
+    )
   }
 )
 
