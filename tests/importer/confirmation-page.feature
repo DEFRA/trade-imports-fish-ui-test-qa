@@ -63,9 +63,12 @@ Feature: Confirmation page - import notification submitted
     When I refresh the page
     Then I am shown the confirmation for my submitted notification
 
-  Scenario: Confirmation-06: Starting a new import after submission starts an empty draft
+  # Confirmed with the BA on 23/12: the submitted confirmation stays available
+  # after a new import starts (it previously returned 404)
+  Scenario: Confirmation-06: Starting a new import after submission starts an empty draft and keeps the confirmation
     Given I confirm the declaration and submit
     And I see the submission confirmation with my FIS reference
     When I start a new import
     Then no transport method is selected
-    And the confirmation page of my submitted notification is not found
+    When I open the confirmation page of my submitted notification by URL
+    Then I am shown the confirmation for my submitted notification

@@ -15,9 +15,8 @@ import {
   problemTypes,
   recordedDocumentSet,
   registerUpload,
-  registeredUpload,
-  submitDraft,
-  unresolved
+  registeredUpload
+  // submitDraft, unresolved: re-add when Register Document Uploads-21 is re-enabled
 } from './documents.js'
 
 // The ID can be registered and used, which shows an earlier rejected request did not claim it.
@@ -272,6 +271,8 @@ test('Register Document Uploads-20: the same upload ID in capitals and lowercase
 // GET the notification: unchanged and still SUBMITTED.
 // Unresolved: saving results for this upload returns 409 (Record Document Sets-49), but whether
 // registration itself should be refused once the notification is no longer a draft is not confirmed.
+// DISABLED 23/12: UNRESOLVED, should registering an upload for a submitted notification be refused? Needs a backend/BA answer. Re-enable when this is resolved.
+/*
 test('Register Document Uploads-21: registering an upload for a submitted notification', async ({
   request
 }) => {
@@ -285,3 +286,4 @@ test('Register Document Uploads-21: registering an upload for a submitted notifi
     `Should registering an upload for a submitted notification be refused? The backend returned ${response.status()}.`
   )
 })
+*/

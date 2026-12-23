@@ -17,8 +17,8 @@ import {
   recordDocumentSet,
   recordedDocumentSet,
   registerUpload,
-  registeredUpload,
-  unresolved
+  registeredUpload
+  // unresolved: re-add when Document Access-11/12 are re-enabled
 } from './documents.js'
 
 const northQuay = 'test-org-north-quay-seafood'
@@ -302,6 +302,8 @@ test("Document Access-10: a file on one draft cannot be deleted through another 
 // It records South Harbour Fish's file, with the same file ID and S3 key, against that upload.
 // GET South Harbour Fish's draft: unchanged, still listing both its files.
 // Unresolved: whether North Quay Seafood's request should be refused is not confirmed.
+// DISABLED 23/12: UNRESOLVED, can an organisation attach another organisation's file ID and S3 key? Needs a backend/BA answer. Re-enable when this is resolved.
+/*
 test('Document Access-11: an organisation attaches a file ID and S3 key saved by another organisation', async ({
   request
 }) => {
@@ -324,12 +326,15 @@ test('Document Access-11: an organisation attaches a file ID and S3 key saved by
     `Should an organisation be able to attach a file ID and S3 key already saved by another organisation? The backend returned ${response.status()}.`
   )
 })
+*/
 
 // Create the three drafts. North Quay Seafood registers a new upload for its second draft (201).
 // It records the file already attached to its first draft, with the same file ID, against that
 // upload.
 // GET the first draft: unchanged, still listing both its files.
 // Unresolved: whether one file can be attached to two drafts is not confirmed.
+// DISABLED 23/12: UNRESOLVED, can one file be attached to two drafts of the same organisation? Needs a backend/BA answer. Re-enable when this is resolved.
+/*
 test('Document Access-12: an organisation attaches a file already attached to its other draft', async ({
   request
 }) => {
@@ -352,3 +357,4 @@ test('Document Access-12: an organisation attaches a file already attached to it
     `Should the same file be attachable to two drafts of the same organisation? The backend returned ${response.status()}.`
   )
 })
+*/

@@ -34,14 +34,13 @@ Then(
     await expect(confirmation.panelTitle()).toHaveText(
       'Import notification submitted'
     )
-    await expect(confirmation.panelBody()).toContainText('Your FIS reference')
+    await expect(confirmation.panelBody()).toContainText(
+      'Your reference number'
+    )
     await expect(confirmation.reference()).toHaveText(
       /^GBN-FIS-\d{2}-[A-Z0-9]{5}$/
     )
-    await expect(confirmation.returnToYourImports()).toHaveAttribute(
-      'href',
-      '/'
-    )
+    await expect(confirmation.viewSubmittedNotification()).toBeVisible()
     entered.confirmationUrl = page.url()
     entered.reference = await confirmation.reference().innerText()
   }
@@ -61,10 +60,10 @@ Then(
   }
 )
 
-Then(
-  'the confirmation page of my submitted notification is not found',
+When(
+  'I open the confirmation page of my submitted notification by URL',
   async ({ page, entered }) => {
     const response = await page.goto(entered.confirmationUrl)
-    expect(response.status()).toBe(404)
+    expect(response.status()).toBe(200)
   }
 )

@@ -16,7 +16,9 @@ export class ConfirmationPage extends BasePage {
     return this.panelBody().locator('strong')
   }
 
-  returnToYourImports() {
-    return this.page.getByRole('link', { name: 'Return to your imports' })
+  viewSubmittedNotification() {
+    return this.page.getByRole('button', {
+      name: 'View submitted notification'
+    })
   }
 }
