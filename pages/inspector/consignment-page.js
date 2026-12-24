@@ -62,6 +62,12 @@ export class ConsignmentPage extends BasePage {
     return this.page.getByRole('heading', { level: 2, name, exact: true })
   }
 
+  section(name) {
+    return this.page
+      .locator('section')
+      .filter({ has: this.sectionHeading(name) })
+  }
+
   documentInsightsWarning() {
     return this.page.locator('.inspection-overview__warning-text')
   }
@@ -137,23 +143,21 @@ export class ConsignmentPage extends BasePage {
       )
   }
 
-  evidenceSection() {
-    return this.page.locator('section[aria-labelledby="evidence-heading"]')
+  documentInsightRow(evidenceType) {
+    return this.documentInsightRows().filter({
+      has: this.page.getByRole('rowheader', { name: evidenceType, exact: true })
+    })
   }
 
-  evidenceLinks(evidenceType) {
-    return this.evidenceSection()
-      .locator('.govuk-summary-list__row')
-      .filter({
-        has: this.page
-          .locator('.govuk-summary-list__key')
-          .getByText(evidenceType, { exact: true })
-      })
-      .getByRole('link')
+  // Catch certificates link to their evidence summaries from the Documents insights table
+  catchCertificateLinks() {
+    return this.documentInsightRow('Catch certificates').getByRole('link')
   }
 
   catchCertificateLink(id) {
-    return this.evidenceSection().getByRole('link', { name: id, exact: true })
+    return this.catchCertificateLinks().and(
+      this.page.getByRole('link', { name: id, exact: true })
+    )
   }
 
   actionsGroup() {

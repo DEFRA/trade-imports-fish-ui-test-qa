@@ -46,6 +46,21 @@ export function arrivalDateTimeFromNow(minutes) {
   )
 }
 
+const DAY_MS = 86_400_000
+
+/**
+ * The inspection service's arrival timing label for an arrival date (YYYY-MM-DD) on a day (UTC
+ * midnight, in ms): it counts whole UTC days from that day to the arrival date.
+ */
+export function arrivalTimingLabel(arrivalDate, day) {
+  const days = Math.round((Date.parse(arrivalDate) - day) / DAY_MS)
+  if (days === 0) {
+    return 'Arrival today'
+  }
+  const count = `${Math.abs(days)} ${Math.abs(days) === 1 ? 'day' : 'days'}`
+  return days > 0 ? `Arrival in ${count}` : `Overdue by ${count}`
+}
+
 export function arrivalDate(when) {
   const offset = DAY_OFFSETS[when]
   const clockChangeMonth = UK_CLOCK_CHANGE_MONTHS[when]

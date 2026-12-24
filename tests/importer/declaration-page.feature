@@ -2,7 +2,7 @@
 Feature: Declaration page - confirm your notification
 
   Background:
-    Given I am signed in as "North Quay Importer"
+    Given I am signed in as "Oliver Cooper"
     And I start a new import
     And I select the transport method "Ship or vessel" and save and continue
     And I have entered valid arrival details

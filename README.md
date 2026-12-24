@@ -44,18 +44,23 @@ The Playwright config loads `.env` automatically, both for terminal runs and for
 
 `ENVIRONMENT=test` points the tests at the CDP `test` environment, which is reachable without a VPN. All the variables the tests read are listed in `.env.example`.
 
-### Inspector sign-in
+### Sign-in
 
-The inspector signs in through the [Defra ID stub](https://github.com/DEFRA/trade-imports-defra-id-stub): `/auth/sign-in` redirects to the stub's Government Gateway form (user ID and password). Users in more than one organisation then choose one, and the stub returns them to `/inspections`. The organisation decides which port's consignments the inspector sees.
+Both services sign in through the [Defra ID stub](https://github.com/DEFRA/trade-imports-defra-id-stub): `/auth/sign-in` redirects to the stub's Government Gateway form (user ID and password). Users in more than one organisation then choose one, and the stub returns them to the service.
 
-Every stub user shares one password. The tests read it from `DEFRA_ID_STUB_PASSWORD`. Never commit it. Ask the team for the CDP `test` value. Locally the stub uses `Password123`. Scenarios name the stub's seeded users, and their user IDs live in `utils/inspector-users.js`:
+- **Inspector:** the organisation decides which port's consignments the inspector sees.
+- **Importer:** the user needs the `Notifier` (importer) or `Agent` role, and drafts belong to their organisation. "I sign out" uses the Sign out button on `/account`. "I am signed in as" clears the stub's cookies first, so it always shows the stub's form, while the importer's own cookies (and the current draft) are kept.
 
-| User             | Organisation                      | Used for                                      |
-| ---------------- | --------------------------------- | --------------------------------------------- |
-| Mark Baker       | Port of Grimsby                   | Most inspector scenarios                      |
-| Tamsin Carpenter | Port of Dover                     | Port scoping                                  |
-| Helen Fisher     | Port of Grimsby and Port of Dover | Choosing an organisation                      |
-| Oliver Cooper    | Alder Foods Ltd (Notifier)        | Rejected sign-in: no inspector role, gets 403 |
+Every stub user shares one password. The tests read it from `DEFRA_ID_STUB_PASSWORD`. Never commit it. Ask the team for the CDP `test` value. Locally the stub uses `Password123`. Scenarios name the stub's seeded users, and their user IDs live in `utils/defra-id-users.js`:
+
+| User             | Organisation                      | Used for                                                    |
+| ---------------- | --------------------------------- | ----------------------------------------------------------- |
+| Mark Baker       | Port of Grimsby                   | Most inspector scenarios                                    |
+| Tamsin Carpenter | Port of Dover                     | Port scoping                                                |
+| Helen Fisher     | Port of Grimsby and Port of Dover | Choosing an organisation                                    |
+| Oliver Cooper    | Alder Foods Ltd (Notifier)        | Default importer; inspector rejected sign-in (no role, 403) |
+| Priya Weaver     | Birch Foods Ltd (Notifier)        | A second importer, to check drafts are not shared           |
+| Andrew Farmer    | Gatwick Airport (Agent)           | An importer agent                                           |
 
 The password never goes into the browser. Traces record filled values, page snapshots and network requests, and Allure step names include filled values. So `SignInPage.signIn` fills in the user ID in the browser but submits the form from Node (`utils/playwright/submit-form-outside-browser.js`). The browser then follows the stub's redirect. Only fill a non-secret value into a browser form, like the incorrect-password scenario does.
 
@@ -67,8 +72,11 @@ The password never goes into the browser. Traces record filled values, page snap
 | ------------------ | ---------------------------------- | ------------------------------------------------------------------- |
 | `tests/importer/`  | `trade-imports-fish-importer-fe`   | `https://trade-imports-fish-importer-fe.test.cdp-int.defra.cloud`   |
 | `tests/inspector/` | `trade-imports-fish-inspection-fe` | `https://trade-imports-fish-inspection-fe.test.cdp-int.defra.cloud` |
+| `tests/e2e/`       | Both, starting with the importer   | Both of the above                                                   |
 
 This lets the importer and inspector teams share one repo without their tests interfering with each other.
+
+`tests/e2e/` holds journeys that cross both services. Their `page` is the importer service, so every importer step works unchanged. The inspector's part runs in a separate browser session, `inspectorPage` (see `fixtures/index.js`), using the E2E steps in `steps/e2e/`.
 
 ```text
 tests/                   the tests, written in Gherkin (*.feature), one folder per service
@@ -81,6 +89,8 @@ tests/                   the tests, written in Gherkin (*.feature), one folder p
     sign-in-page.feature
     dashboard-access.feature
     dashboard.feature
+  e2e/
+    importer-to-inspector.feature
 steps/                   step definitions (Given / When / Then), one file per page, mirroring tests/
 pages/                   page objects: one class per page, mirroring tests/
   base-page.js           shared actions (open a page, cookie banner, heading)
@@ -100,9 +110,10 @@ Feature files are grouped by page or behaviour. The inspector dashboard features
 
 | Command                                  | What it does                                          |
 | ---------------------------------------- | ----------------------------------------------------- |
-| `npm test`                               | Runs both UI suites (importer and inspector)          |
+| `npm test`                               | Runs every UI suite (importer, inspector and e2e)     |
 | `npm run test:importer`                  | Runs only the importer tests                          |
 | `npm run test:inspector`                 | Runs only the inspector tests                         |
+| `npm run test:e2e`                       | Runs only the importer-to-inspector journeys          |
 | `npm run test:headed`                    | Runs with a visible browser, so you can watch         |
 | `npx playwright test --ui`               | Opens Playwright's interactive UI, good for debugging |
 | `npx playwright test --grep "@importer"` | Runs only tests with that tag                         |
@@ -114,13 +125,13 @@ Set `ENVIRONMENT` first for all of these (see [Quick start](#quick-start)).
 
 ### Running just some tests
 
-| Want to run            | Command                                              |
-| ---------------------- | ---------------------------------------------------- |
-| One scenario, by title | `npx bddgen; npx playwright test -g "Guidance page"` |
-| A group, by tag        | `npx bddgen; npx playwright test --grep "@importer"` |
-| One feature            | `npx bddgen; npx playwright test importer/home-page` |
-| One folder (one team)  | `npm run test:importer` or `npm run test:inspector`  |
-| Everything             | `npm test`                                           |
+| Want to run            | Command                                                                 |
+| ---------------------- | ----------------------------------------------------------------------- |
+| One scenario, by title | `npx bddgen; npx playwright test -g "Guidance page"`                    |
+| A group, by tag        | `npx bddgen; npx playwright test --grep "@importer"`                    |
+| One feature            | `npx bddgen; npx playwright test importer/home-page`                    |
+| One folder (one team)  | `npm run test:importer`, `npm run test:inspector` or `npm run test:e2e` |
+| Everything             | `npm test`                                                              |
 
 Run `npx bddgen` before `npx playwright test`, so the generated specs match your `.feature` files. `npm test` does it for you. On Mac or Linux use `&&` in place of `;`.
 
@@ -140,7 +151,23 @@ To run just the dashboard results scenarios against CDP `test`, set `ENVIRONMENT
 npx bddgen && npx playwright test inspector/dashboard.feature.spec.js
 ```
 
-The scenario **Returning from a notification restores the dashboard selections and result order** is marked `@fixme`, so Playwright skips it rather than reporting it as a failure. The notification Back link currently returns to `/inspections` without restoring the dashboard selections. Remove the tag and rerun the scenario once the bug is fixed.
+### Inspector test data
+
+The inspector service shows submitted importer notifications from the backend, scoped to the signed-in inspector's port. The inspector tests do not rely on existing data: they submit the notifications they need through the importer service, as Oliver Cooper (Alder Foods Ltd), the first time a scenario needs one. Each is submitted once per run and shared by every worker. They are defined in `utils/submitted-notifications.js`:
+
+| Name           | Port    | What it has                                                                                      |
+| -------------- | ------- | ------------------------------------------------------------------------------------------------ |
+| `grimsby`      | Grimsby | One commodity and one catch certificate, arriving tomorrow                                       |
+| `grimsbyMulti` | Grimsby | Two commodity codes, three species and three catch certificates, arriving the day after tomorrow |
+| `dover`        | Dover   | One commodity and one catch certificate, arriving tomorrow                                       |
+
+In a feature file, write a notification's name in braces where its reference goes, for example `I open consignment "{grimsby}"`. `{grimsby:certificate 2}` is the ID of its second catch certificate, `{grimsby:suffix}` is its reference without the `GBN-FIS-` prefix, and `{grimsby:arrival date}` is the arrival date it was submitted with (`YYYY-MM-DD`). Compare arrival dates against that token rather than recalculating them, so a run that crosses midnight, or the UK and UTC days differing, cannot fail a correct submission.
+
+The notifications stay in the `test` environment and accumulate, so dashboard scenarios check what is shown (order, filters, the named notifications) rather than exact lists or counts.
+
+Scenarios that need data the backend does not store or return yet are marked `@fixme`, so Playwright skips them rather than reporting them as failures. Each has a comment saying what it needs: other inspection statuses or completed notifications, risk flags and warnings, evidence other than catch certificates, catch certificate details beyond the reference, an arrival without a time, or an overdue arrival. Remove the tag once the backend provides that data.
+
+Some scenarios are also marked `@fixme` because of app bugs on CDP `test`: the Dover dashboard returns 502 (Tamsin Carpenter, and Helen Fisher for Port of Dover), and **View original document** returns 500. Remove those tags once the bugs are fixed. The e2e journey in `tests/e2e/` is not skipped for the 500: it only checks that the original document opens in a new tab. Add the status and PDF checks there when the bug is fixed.
 
 ### Running tests from VS Code
 
@@ -254,13 +281,13 @@ The CDP Portal sets `PROFILE` to choose a suite:
 
 | `PROFILE`                      | Runs                                         |
 | ------------------------------ | -------------------------------------------- |
-| not set, or `default`          | Both UI suites (importer and inspector)      |
+| not set, or `default`          | Every UI suite (importer, inspector and e2e) |
 | `importer` or `importer:e2e`   | Only `tests/importer/`                       |
 | `inspector` or `inspector:e2e` | Only `tests/inspector/`                      |
 | `api`                          | Only `api-tests/`                            |
 | anything else                  | Fails, writes `FAILED`, still gives a report |
 
-**If `PROFILE` is not set, both teams' tests run,** so a failure in one team's tests fails the other team's run. Set a profile to run only your own.
+**If `PROFILE` is not set, both teams' tests run, including `tests/e2e/`,** so a failure in one team's tests fails the other team's run. Set a profile to run only your own. There is no profile for `tests/e2e/` alone yet.
 
 ### What CDP requires
 

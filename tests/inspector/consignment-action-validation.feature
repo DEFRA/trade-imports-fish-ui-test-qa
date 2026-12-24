@@ -3,11 +3,12 @@ Feature: Consignment action validation
 
   # FISB-17: validation rules for the Actions section, agreed with QA as requirements.
   # The error text comes from the app and is provisional until content review.
-  # Nothing is saved, so every scenario can use the same seeded Grimsby consignment
+  # Nothing is saved, so every scenario can use the same Grimsby consignment, {grimsby}, submitted
+  # through the importer service (see utils/submitted-notifications.js)
 
   Background:
     Given I am signed in to the inspector service as "Mark Baker"
-    And I open consignment "GB-IUU-2026-11002"
+    And I open consignment "{grimsby}"
 
   Scenario: Submitting without choosing an action asks the user to choose one
     When I submit the action
@@ -19,7 +20,7 @@ Feature: Consignment action validation
     And I give any other answers the "<action>" action requires
     And I enter "<notes>" in the Notes field
     And I submit the action
-    Then the success banner says "Action captured for GB-IUU-2026-11002. The actions form is a work in progress feature, so no changes were made to the consignment."
+    Then the success banner says "Action captured for {grimsby}. The actions form is a work in progress feature, so no changes were made to the consignment."
 
     Examples:
       | action                            | notes                      |
@@ -81,7 +82,7 @@ Feature: Consignment action validation
     When I select the "Add note" action
     And I enter notes of 1500 characters in the Notes field
     And I submit the action
-    Then the success banner says "Action captured for GB-IUU-2026-11002."
+    Then the success banner says "Action captured for {grimsby}."
 
   Scenario: Notes over 1500 characters are blocked before the form is sent
     When I select the "Add note" action
@@ -89,4 +90,4 @@ Feature: Consignment action validation
     And I submit the action
     Then the error summary lists only "Notes must be 1500 characters or fewer"
     And the error summary receives focus
-    And the action for consignment "GB-IUU-2026-11002" is not submitted
+    And the action for consignment "{grimsby}" is not submitted

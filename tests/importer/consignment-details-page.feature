@@ -6,7 +6,7 @@ Feature: Consignment details page - arrival and additional details
   # so these checks will need updating when the final wording is agreed
 
   Background:
-    Given I am signed in as "North Quay Importer"
+    Given I am signed in as "Oliver Cooper"
     And I start a new import
     And I select the transport method "Ship or vessel" and save and continue
 

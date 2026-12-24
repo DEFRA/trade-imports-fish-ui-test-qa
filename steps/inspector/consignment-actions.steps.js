@@ -9,11 +9,17 @@ const { Given, When, Then } = createBdd(test)
 
 const listFrom = (dataTable) => dataTable.raw().map(([value]) => value)
 
-Given('I open consignment {string}', async ({ page }, reference) => {
-  const consignment = new ConsignmentPage(page)
-  await consignment.open(reference)
-  await expect(consignment.pageHeading()).toHaveText(`Consignment ${reference}`)
-})
+Given(
+  'I open consignment {string}',
+  async ({ page, consignments }, consignmentReference) => {
+    const reference = await consignments.resolve(consignmentReference)
+    const consignment = new ConsignmentPage(page)
+    await consignment.open(reference)
+    await expect(consignment.pageHeading()).toHaveText(
+      `Consignment ${reference}`
+    )
+  }
+)
 
 Given(
   'I record the consignment status and recent changes',
@@ -108,15 +114,16 @@ When('I submit the action', async ({ page, entered }) => {
 })
 
 Then(
-  'the Actions section is displayed beneath the Evidence section',
-  async ({ page }) => {
+  'the Actions section is displayed beneath the {string} section',
+  async ({ page }, sectionName) => {
     const consignment = new ConsignmentPage(page)
-    await expect(consignment.evidenceSection()).toBeVisible()
+    const section = consignment.section(sectionName)
+    await expect(section).toBeVisible()
     await expect(consignment.actionsGroup()).toBeVisible()
 
-    const evidence = await consignment.evidenceSection().boundingBox()
+    const above = await section.boundingBox()
     const actions = await consignment.actionsGroup().boundingBox()
-    expect(actions.y).toBeGreaterThanOrEqual(evidence.y + evidence.height)
+    expect(actions.y).toBeGreaterThanOrEqual(above.y + above.height)
   }
 )
 
@@ -186,7 +193,8 @@ Then('the only field error says {string}', async ({ page }, message) => {
 
 Then(
   'the action for consignment {string} is not submitted',
-  async ({ page, entered }, reference) => {
+  async ({ page, entered, consignments }, consignmentReference) => {
+    const reference = await consignments.resolve(consignmentReference)
     expect(entered.postedPaths).not.toContain(
       ConsignmentPage.actionPath(reference)
     )
@@ -228,9 +236,14 @@ Then('the decision confirmation is not selected', async ({ page }) => {
   ).not.toBeChecked()
 })
 
-Then('the success banner says {string}', async ({ page }, message) => {
-  await expect(new ConsignmentPage(page).successBanner()).toContainText(message)
-})
+Then(
+  'the success banner says {string}',
+  async ({ page, consignments }, message) => {
+    await expect(new ConsignmentPage(page).successBanner()).toContainText(
+      await consignments.resolve(message)
+    )
+  }
+)
 
 Then(
   'the consignment status and recent changes are unchanged',
@@ -243,7 +256,8 @@ Then(
 
 Then(
   'notification {string} in the {string} results still shows the recorded status',
-  async ({ page, entered }, reference, tabName) => {
+  async ({ page, entered, consignments }, consignmentReference, tabName) => {
+    const reference = await consignments.resolve(consignmentReference)
     const dashboard = new DashboardPage(page)
     await expect(
       dashboard.notificationStatusTag(
