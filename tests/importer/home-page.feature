@@ -2,7 +2,7 @@
 Feature: Home page
 
   Background:
-    Given I am signed in as "North Quay Importer"
+    Given I am signed in as "Oliver Cooper"
 
   Scenario: Home Page-01: Home page loads
     Given I am on the importer home page

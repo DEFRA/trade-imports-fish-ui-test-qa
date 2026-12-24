@@ -35,12 +35,17 @@ When(
   }
 )
 
-Then('the certificate summary shows:', async ({ page }, dataTable) => {
-  const evidence = new EvidencePage(page)
-  for (const [key, value] of dataTable.raw()) {
-    await expect(evidence.summaryValue(key)).toHaveText(value)
+Then(
+  'the certificate summary shows:',
+  async ({ page, consignments }, dataTable) => {
+    const evidence = new EvidencePage(page)
+    for (const [key, value] of dataTable.raw()) {
+      await expect(evidence.summaryValue(key)).toHaveText(
+        await consignments.resolve(value)
+      )
+    }
   }
-})
+)
 
 Then(
   'the validation status is shown as a {string} tag reading {string}',
@@ -79,6 +84,22 @@ Then('the certificate details are:', async ({ page }, dataTable) => {
   }
 })
 
+// Submitted notifications are compared against the date they were submitted with
+Then(
+  'the certificate dates are:',
+  async ({ page, consignments }, dataTable) => {
+    const evidence = new EvidencePage(page)
+    for (const { section, field, date } of dataTable.hashes()) {
+      const value = evidence.sectionValue(section, field)
+      await expect(value).toHaveText(/^\d{1,2} [A-Za-z]{3,4} \d{4}$/)
+      const shown = new Date(Date.parse(`${await value.innerText()} UTC`))
+      expect(shown.toISOString().slice(0, 10), `${section}: ${field}`).toBe(
+        await consignments.resolve(date)
+      )
+    }
+  }
+)
+
 // Seeded arrival dates are relative to the server's day, recorded from the consignment response
 Then(
   'the certificate dates, in days from the response date, are:',
@@ -97,11 +118,16 @@ Then(
   }
 )
 
-// The same sample PDF is served for every certificate, so the check is that the
-// new tab requests this certificate's document and receives it inline as a PDF
+// The check is that the new tab requests this certificate's document and receives it inline as a PDF
 Then(
   'the original document of catch certificate {string} for consignment {string} opens in a new tab',
-  async ({ page, tabs, entered }, id, reference) => {
+  async (
+    { page, tabs, entered, consignments },
+    certificate,
+    consignmentReference
+  ) => {
+    const id = await consignments.resolve(certificate)
+    const reference = await consignments.resolve(consignmentReference)
     const response = entered.originalDocumentResponse
     expect(response.frame()).toBe(tabs.originalDocument.mainFrame())
     expect(new URL(response.url()).pathname).toBe(
@@ -109,9 +135,8 @@ Then(
     )
     expect(response.status()).toBe(200)
     expect(response.headers()['content-type']).toBe('application/pdf')
-    expect(response.headers()['content-disposition']).toMatch(
-      new RegExp(`^inline; filename="?${id}\\.pdf"?$`)
-    )
+    // The backend names the file after the upload when it has a name
+    expect(response.headers()['content-disposition']).toMatch(/^inline(;|$)/)
     // Chromium's PDF viewer replaces the tab's document, so the bytes are read with the same session
     const served = await page.request.get(response.url())
     expect((await served.body()).subarray(0, 5).toString()).toBe('%PDF-')
@@ -123,7 +148,8 @@ Then(
 
 Then(
   'I am returned to the consignment details page of {string}',
-  async ({ page }, reference) => {
+  async ({ page, consignments }, consignmentReference) => {
+    const reference = await consignments.resolve(consignmentReference)
     await expect(page).toHaveURL(
       (url) => url.pathname === ConsignmentPage.path(reference)
     )
@@ -136,7 +162,9 @@ Then(
 // links are "<direction>: <certificate>" pairs, or "none"
 Then(
   'the evidence document links of consignment {string} are {string}',
-  async ({ page }, reference, links) => {
+  async ({ page, consignments }, consignmentReference, linkList) => {
+    const reference = await consignments.resolve(consignmentReference)
+    const links = await consignments.resolve(linkList)
     const evidence = new EvidencePage(page)
     const expected =
       links === 'none' ? [] : links.split(', ').map((link) => link.split(': '))

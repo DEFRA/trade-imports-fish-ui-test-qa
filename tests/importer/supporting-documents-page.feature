@@ -7,7 +7,7 @@ Feature: Supporting documents
   # until the open question is answered.
 
   Background:
-    Given I am signed in as "North Quay Importer"
+    Given I am signed in as "Oliver Cooper"
     And I start a new import
     And I select the transport method "Ship or vessel" and save and continue
     And I have entered valid arrival details
@@ -150,7 +150,7 @@ Feature: Supporting documents
     And the documents "catch-certificate.pdf | processing-statement.pdf" are uploaded
     And I note the date and time shown for each document
     When I sign out
-    And I am signed in as "North Quay Importer"
+    And I am signed in as "Oliver Cooper"
     And I reopen Supporting documents by URL
     Then the documents listed are "catch-certificate.pdf | processing-statement.pdf"
     And each document noted earlier is still uploaded with the same date and time

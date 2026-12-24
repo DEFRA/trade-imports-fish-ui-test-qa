@@ -18,6 +18,12 @@ const LOCAL_BASE_URLS = {
   inspector: 'http://localhost:3001'
 }
 
+/**
+ * Test folders whose scenarios drive more than one service, with the domain their `page` uses.
+ * tests/e2e/ starts in the importer service; its steps reach the inspector through `inspectorPage`.
+ */
+const CROSS_SERVICE_FOLDERS = { e2e: 'importer' }
+
 const isDomain = (name) => DOMAINS.includes(name)
 
 /** Base URLs for every domain: the deployed CDP environment, or the local services when unset. */
@@ -46,12 +52,13 @@ export function applyDomainBaseUrls(domainBaseUrls) {
   }
 }
 
-/** The domain a spec belongs to: the first directory under the test directory. */
+/** The domain a spec's `page` uses: from the first directory under the test directory. */
 export function domainFromSpecPath(file, testDir) {
-  const [domain] = relative(testDir, file).split(sep)
+  const [folder] = relative(testDir, file).split(sep)
+  const domain = CROSS_SERVICE_FOLDERS[folder] ?? folder
   if (!isDomain(domain)) {
     throw new Error(
-      `Spec ${file} is not under tests/<domain>/ for a known domain (${DOMAINS.join(', ')}).`
+      `Spec ${file} is not under tests/<domain>/ for a known domain (${DOMAINS.join(', ')}) or a cross-service folder (${Object.keys(CROSS_SERVICE_FOLDERS).join(', ')}).`
     )
   }
   return domain

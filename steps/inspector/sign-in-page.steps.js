@@ -3,7 +3,7 @@ import { test, expect } from '#fixtures'
 import { DashboardPage } from '#pages/inspector/dashboard-page.js'
 import { OrganisationPage } from '#pages/inspector/organisation-page.js'
 import { SignInPage } from '#pages/inspector/sign-in-page.js'
-import { stubPassword, userIdFor } from '../../utils/inspector-users.js'
+import { stubPassword, userIdFor } from '../../utils/defra-id-users.js'
 
 const { Given, When, Then } = createBdd(test)
 
